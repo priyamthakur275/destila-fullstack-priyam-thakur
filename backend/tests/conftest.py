@@ -1,9 +1,11 @@
 import os
 from pathlib import Path
 
+from fastapi.testclient import TestClient
 import pytest
 
 from app.engine import Engine, backtest, load_csv
+import app.main as app_main
 
 
 @pytest.fixture(scope="session")
@@ -12,6 +14,14 @@ def d():
     if not (data_dir / "tables").is_dir():
         pytest.skip(f"Dataset not found at {data_dir}")
     return load_csv(data_dir)
+
+
+@pytest.fixture(scope="session")
+def client(d):
+    if not os.environ.get("DATABASE_URL"):
+        app_main._DATA = d
+    with TestClient(app_main.app) as c:
+        yield c
 
 
 @pytest.fixture(scope="session")
