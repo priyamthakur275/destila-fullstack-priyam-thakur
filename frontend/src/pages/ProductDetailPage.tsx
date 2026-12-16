@@ -173,7 +173,7 @@ export function ProductDetailPage() {
                       <div className="flex items-center gap-2.5">
                         <StatusChip
                           tone="green"
-                          label={`${commonParts.length} common parts — enough in stores`}
+                          label={`${commonParts.length} common ${commonParts.length === 1 ? "part" : "parts"} — enough in stores`}
                         />
                       </div>
                       <button
@@ -214,7 +214,7 @@ export function ProductDetailPage() {
 
       <Card
         title="What would fix this"
-        subtitle="Actions that directly unlock units for this product"
+        subtitle="Try a delivery date so it arrives before month end to unlock units for this product"
       >
         {data.blocking.length === 0 ? (
           <p className="text-slate-600">No open blocking actions for this product.</p>

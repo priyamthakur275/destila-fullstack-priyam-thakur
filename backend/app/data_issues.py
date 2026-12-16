@@ -53,9 +53,14 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
     snap_dates = set(inv["snapshot_date"])
     nov1_ts = pd.Timestamp("2026-11-01")
     nov1_has = nov1_ts in snap_dates
-    nov1_anchor = inv[inv["snapshot_date"] <= nov1_ts]["snapshot_date"].max().strftime("%Y-%m-%d")
+    nov1_anchor_ts = inv[inv["snapshot_date"] <= nov1_ts]["snapshot_date"].max()
+    nov1_anchor = nov1_anchor_ts.strftime("%Y-%m-%d")
     as_of_has = engine.t in snap_dates
     as_of_anchor = engine.snapshot_used.strftime("%Y-%m-%d")
+    d5_examples = [
+        f"{nov1_ts.day} {nov1_ts.strftime('%b')} \u2192 {nov1_anchor_ts.day} {nov1_anchor_ts.strftime('%b')}",
+        f"{engine.t.day} {engine.t.strftime('%b')} \u2192 {engine.snapshot_used.day} {engine.snapshot_used.strftime('%b')}",
+    ]
 
     # D6: Final-plan lines on cancelled orders
     cancelled_ids = set(so[so["status"] == "cancelled"]["so_id"])
@@ -164,7 +169,7 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
                 "as_of_has_snapshot": bool(as_of_has),
                 "as_of_anchor": as_of_anchor,
             },
-            "examples": [f"2026-11-01 -> {nov1_anchor}", f"{engine.t.strftime('%Y-%m-%d')} -> {as_of_anchor}"],
+            "examples": d5_examples,
             "rule": "Roll forward ledger from latest snapshot up to cutoff without look-ahead",
             "where_shown": "Context header and Back-test screen",
         },
@@ -250,7 +255,7 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
         },
         {
             "id": "D15",
-            "title": "Mixed billing currencies on purchase orders",
+            "title": "Mixed billing currencies across 1,558 purchase order headers",
             "count": curr_dist,
             "examples": non_inr,
             "rule": "Display currency for supplier context only; unit prices are already in INR",

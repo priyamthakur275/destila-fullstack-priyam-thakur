@@ -35,6 +35,25 @@ test("M3B checks: Month fits 1080p, What-if empty & Try it, Inbox, 1366 fit, and
   await expect(page.getByText("518 open problems")).toBeVisible();
   await expect(page.getByText("₹34.8 Cr at risk")).toBeVisible();
 
+  // 4b. Orders Behind plan is amber, Inbox My list captions, Data D5 & Product wording
+  await page.goto("/orders");
+  const behindBadge = page.locator("span", { hasText: "10 of 17 lines behind plan" }).first();
+  await expect(behindBadge).toBeVisible();
+  const behindColor = await behindBadge.evaluate((el) => getComputedStyle(el).color);
+  expect(behindColor).toBe("rgb(180, 83, 9)"); // #b45309 amber
+
+  await page.goto("/inbox?mode=mylist&owner=Rohan+Mehta");
+  await expect(
+    page.getByText("Every item you own. An order can also appear on other people's lists."),
+  ).toBeVisible();
+  await expect(page.getByText(/Values overlap across suppliers\./)).toBeVisible();
+
+  await page.goto("/orders/SO-144/products/HB-4B-GB?month=2026-11&as_of=2026-11-01");
+  await expect(page.getByText(/so it arrives before month end/)).toBeVisible();
+
+  await page.goto("/data");
+  await expect(page.getByText(/1 Nov → 26 Oct/)).toBeVisible();
+
   // 5. Enforce computed font-size >= 14px on every visible text node across /, /chase, /inbox, /data
   for (const route of ["/", "/chase", "/inbox", "/data"]) {
     await page.goto(route);

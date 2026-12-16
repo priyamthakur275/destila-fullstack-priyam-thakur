@@ -33,6 +33,32 @@ import type { InboxRow } from "../types";
 
 const SEV_RANK: Record<string, number> = { Critical: 0, Warning: 1, Watch: 2 };
 
+function renderBarEndLabel(props: {
+  x?: number | string;
+  y?: number | string;
+  width?: number | string;
+  height?: number | string;
+  value?: number | string;
+}) {
+  const x = Number(props.x ?? 0);
+  const y = Number(props.y ?? 0);
+  const width = Number(props.width ?? 0);
+  const height = Number(props.height ?? 0);
+  return (
+    <text
+      x={x + width + 8}
+      y={y + height / 2}
+      dominantBaseline="central"
+      textAnchor="start"
+      fill="#0f172a"
+      fontSize={14}
+      fontWeight={500}
+    >
+      {props.value}
+    </text>
+  );
+}
+
 export function InboxPage() {
   const { asOf, month, buildHref } = useScope();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -388,7 +414,7 @@ export function InboxPage() {
                   <BarChart
                     data={customerChartData}
                     layout="vertical"
-                    margin={{ top: 4, right: 86, left: 16, bottom: 4 }}
+                    margin={{ top: 4, right: 96, left: 16, bottom: 4 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                     <XAxis
@@ -404,7 +430,7 @@ export function InboxPage() {
                     />
                     <Tooltip formatter={(val) => formatFullRupees(Number(val))} />
                     <Bar dataKey="value_at_risk" name="At risk" fill="#b91c1c" radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                      <LabelList dataKey="displayLabel" position="right" fill="#0f172a" fontSize={14} />
+                      <LabelList dataKey="displayLabel" content={renderBarEndLabel} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -417,7 +443,7 @@ export function InboxPage() {
                   <BarChart
                     data={ownerChartData}
                     layout="vertical"
-                    margin={{ top: 4, right: 86, left: 16, bottom: 4 }}
+                    margin={{ top: 4, right: 96, left: 16, bottom: 4 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                     <XAxis
@@ -459,7 +485,7 @@ export function InboxPage() {
                       radius={[0, 4, 4, 0]}
                       isAnimationActive={false}
                     >
-                      <LabelList dataKey="displayLabel" position="right" fill="#0f172a" fontSize={14} />
+                      <LabelList dataKey="displayLabel" content={renderBarEndLabel} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -602,6 +628,10 @@ export function InboxPage() {
               </div>
             </Card>
 
+            <p className="text-sm text-slate-600 px-1">
+              Every item you own. An order can also appear on other people&apos;s lists.
+            </p>
+
             <div className="space-y-3">
               {tree.map((cust) => {
                 const cOpen = isNodeOpen(cust.key);
@@ -617,7 +647,9 @@ export function InboxPage() {
                         {cust.customer}
                       </div>
                       <div className="flex items-center gap-4 text-sm">
-                        <span className="text-slate-600">{cust.rowCount} items</span>
+                        <span className="text-slate-600">
+                          {cust.rowCount} {cust.rowCount === 1 ? "item" : "items"}
+                        </span>
                         <span className="font-semibold text-[#b91c1c]">
                           At risk <MoneyText value={cust.var_value} />
                         </span>
@@ -643,7 +675,7 @@ export function InboxPage() {
                                   <MoneyText value={ord.so_value} />
                                 </button>
                                 <span className="text-sm font-semibold text-[#b91c1c]">
-                                  {ord.rowCount} items · <MoneyText value={ord.var_value} />
+                                  {ord.rowCount} {ord.rowCount === 1 ? "item" : "items"} · <MoneyText value={ord.var_value} />
                                 </span>
                               </div>
 
@@ -666,7 +698,7 @@ export function InboxPage() {
                                             {formatShortDate(prod.build_date)}
                                           </span>
                                           <span className="text-sm font-semibold text-[#b91c1c]">
-                                            {prod.rows.length} parts · <MoneyText value={prod.var_value} />
+                                            {prod.rows.length} {prod.rows.length === 1 ? "part" : "parts"} · <MoneyText value={prod.var_value} />
                                           </span>
                                         </button>
 
@@ -764,7 +796,14 @@ export function InboxPage() {
           </div>
 
           <div className="lg:col-span-3">
-            <Card title="Call first" subtitle={ownerParam ? `Top suppliers for ${ownerParam}` : "Top suppliers by critical rows"}>
+            <Card
+              title="Call first"
+              subtitle={
+                ownerParam
+                  ? `Top suppliers for ${ownerParam} · Values overlap across suppliers.`
+                  : "Top suppliers by critical rows · Values overlap across suppliers."
+              }
+            >
               <div className="space-y-3">
                 {callFirstSuppliers.slice(0, 10).map((sup) => (
                   <div

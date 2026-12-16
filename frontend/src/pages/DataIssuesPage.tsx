@@ -20,7 +20,7 @@ function formatIssueMetric(issue: DataIssueItem): { big: string; detail?: string
   }
   if (issue.id === "D4") {
     return {
-      big: `${c.parts} parts · ${c.ledger_covered} of ${c.inbox_rows} covered`,
+      big: `${c.parts} ${Number(c.parts) === 1 ? "part" : "parts"} · ${c.ledger_covered} of ${c.inbox_rows} covered`,
       detail: "Approved parts missing from stock snapshots",
     };
   }
@@ -47,6 +47,7 @@ function formatIssueMetric(issue: DataIssueItem): { big: string; detail?: string
       big: Object.entries(c)
         .map(([k, v]) => `${k} ${v}`)
         .join(" · "),
+      detail: "Purchase order headers by billing currency (1,558 total)",
     };
   }
   return { big: JSON.stringify(c) };

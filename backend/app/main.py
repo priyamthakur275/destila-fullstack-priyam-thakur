@@ -499,12 +499,13 @@ def list_orders(
         unlikely_lines = sum(1 for f in line_flags if f == "Unlikely on the day")
         at_risk_lines = sum(1 for f in line_flags if f == "At risk")
         worst = max(line_flags, key=lambda f: FLAG_SEVERITY[f])
+        line_unit = "line" if total_lines == 1 else "lines"
         if behind_lines > 0:
-            status_summary = f"{behind_lines} of {total_lines} lines behind plan"
+            status_summary = f"{behind_lines} of {total_lines} {line_unit} behind plan"
         elif unlikely_lines > 0:
-            status_summary = f"{unlikely_lines} of {total_lines} lines unlikely"
+            status_summary = f"{unlikely_lines} of {total_lines} {line_unit} unlikely"
         elif at_risk_lines > 0:
-            status_summary = f"{at_risk_lines} of {total_lines} lines at risk"
+            status_summary = f"{at_risk_lines} of {total_lines} {line_unit} at risk"
         else:
             status_summary = "On track"
         cid = str(so_table.loc[so_id, "customer_id"]) if so_id in so_table.index else ""

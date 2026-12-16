@@ -10,7 +10,6 @@ import {
   ErrorBanner,
   MoneyText,
   StatusChip,
-  dayFlagTone,
 } from "../components/Status";
 import { formatMonthFull, formatShare, formatShortDate } from "../format";
 
@@ -116,7 +115,15 @@ export function OrdersPage() {
                   </td>
                   <td className="py-3">
                     <StatusChip
-                      tone={dayFlagTone(ord.worst_day_flag)}
+                      tone={
+                        ord.behind_lines > 0
+                          ? "amber"
+                          : ord.unlikely_lines > 0
+                            ? "red"
+                            : ord.at_risk_lines > 0
+                              ? "amber"
+                              : "green"
+                      }
                       label={ord.day_status_summary || ord.worst_day_flag}
                     />
                   </td>

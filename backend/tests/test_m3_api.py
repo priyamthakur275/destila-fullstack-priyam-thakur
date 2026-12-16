@@ -60,6 +60,9 @@ def test_orders_list_sums_to_month(client):
     )
     vals = [o["value_at_risk"] for o in orders]
     assert vals == sorted(vals, reverse=True)
+    one_line_behind = [o for o in orders if o["total_lines"] == 1 and o["behind_lines"] == 1]
+    assert one_line_behind
+    assert one_line_behind[0]["day_status_summary"] == "1 of 1 line behind plan"
 
 
 def test_day_flag_behind_plan_vs_unlikely(client):
