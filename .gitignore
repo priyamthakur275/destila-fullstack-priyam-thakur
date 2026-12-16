@@ -5,3 +5,7 @@ node_modules/
 .pytest_cache/
 *.pyc
 .env
+shots/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
