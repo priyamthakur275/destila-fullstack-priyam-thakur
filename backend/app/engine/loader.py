@@ -44,7 +44,12 @@ def type_tables(raw: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
                 df[col] = df[col].astype(pd.StringDtype(na_value=np.nan))
         d[name] = df
 
+    raw_pol_dups: list[str] = []
+    raw_pol_count = 0
     if "purchase_order_lines" in d:
+        raw_pol_count = len(d["purchase_order_lines"])
+        dup_mask = d["purchase_order_lines"].duplicated("po_line_id")
+        raw_pol_dups = d["purchase_order_lines"].loc[dup_mask, "po_line_id"].astype(str).tolist()
         d["purchase_order_lines"] = d["purchase_order_lines"].drop_duplicates("po_line_id")
 
     for name, cols in DATE_COLS.items():
@@ -54,6 +59,10 @@ def type_tables(raw: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
 
     if "inventory_snapshots" in d:
         d["inventory_snapshots"]["so_id"] = d["inventory_snapshots"].so_id.fillna("FREE")
+
+    if "purchase_order_lines" in d:
+        d["purchase_order_lines"].attrs["raw_row_count"] = raw_pol_count
+        d["purchase_order_lines"].attrs["duplicate_po_line_ids"] = raw_pol_dups
 
     return d
 

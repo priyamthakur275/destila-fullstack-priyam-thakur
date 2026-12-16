@@ -25,7 +25,16 @@ class Engine:
         self.d, self.t = d, pd.Timestamp(as_of)
         self.overrides = dict(overrides or {})
         self.event_meta = {}
-        self.p = dict(PARAMS, **(params or {}))
+        user_params = dict(params or {})
+        if "late_cover_rate" in user_params and user_params["late_cover_rate"] is not None:
+            self.fitted_on = []
+        else:
+            from app.engine.backtest import cached_fit_late_cover
+
+            fit = cached_fit_late_cover(d, self.t)
+            user_params["late_cover_rate"] = fit["late_cover_rate"]
+            self.fitted_on = list(fit["fitted_on"])
+        self.p = dict(PARAMS, **user_params)
         self._known()
         self._stock()
         self._models()
@@ -197,6 +206,7 @@ class Engine:
                 price=L.price,
                 price_missing=L.price_missing,
                 segments=[],
+                parts=[],
                 expected_qty=float(take),
             )
             if todo > 0:
@@ -230,21 +240,47 @@ class Engine:
     def _line(self, L, todo, deadline, bomf, used, lots_cache):
         """Split the line's units into segments; each segment needs a prefix of supply lots per part."""
         per_rm = []
+        part_records = []
         for b in bomf.itertuples():
             rm, q = b.rm_code, b.qty_per_fg
+            need_qty = todo * q
+            q_val = int(q) if float(q).is_integer() else float(q)
             if rm in self.pooled:
+                part_records.append(
+                    dict(
+                        rm_code=rm,
+                        qty_per_fg=q_val,
+                        pooled=True,
+                        need=float(need_qty),
+                        free_before=float(self.stock.get((rm, "FREE"), 0)),
+                        raw_lots=[],
+                    )
+                )
                 continue
             key = (rm, L.so_id)
             free = self.stock.get(key, 0) - used[key]
             if key not in lots_cache:
                 lots_cache[key] = self.supply_lots(rm, L.so_id)
             pts, cum, req = [(max(free, 0) / q, [])], free, []
+            raw_lots = []
             for lot in lots_cache[key]:
+                is_needed = cum < need_qty - 1e-9
                 cum += lot["qty"]
                 req = req + [lot]
                 pts.append((max(cum, 0) / q, list(req)))
+                raw_lots.append((lot, is_needed))
             per_rm.append((rm, pts))
             used[key] += todo * q
+            part_records.append(
+                dict(
+                    rm_code=rm,
+                    qty_per_fg=q_val,
+                    pooled=False,
+                    need=float(need_qty),
+                    free_before=float(free),
+                    raw_lots=raw_lots,
+                )
+            )
         cuts = sorted({0.0, float(todo)} | {min(max(u, 0), todo) for _, pts in per_rm for u, _ in pts})
         segs, exp, pe_cache = [], 0.0, {}
         for lo, hi in zip(cuts[:-1], cuts[1:]):
@@ -305,4 +341,37 @@ class Engine:
                 )
             )
             exp += (hi - lo) * p
-        return dict(segments=segs, expected_qty=L.planned_qty - todo + exp)
+
+        parts_out = []
+        for pr in part_records:
+            lots_out = []
+            for lot, is_needed in pr["raw_lots"]:
+                if is_needed:
+                    ev = lot["event"]
+                    if ev not in pe_cache:
+                        pe_cache[ev] = self.p_event(lot, deadline)
+                    p_val = float(pe_cache[ev])
+                else:
+                    p_val = None
+                lots_out.append(
+                    dict(
+                        event=lot["event"],
+                        kind=lot["kind"],
+                        po_id=lot["po_id"],
+                        ref=lot["key"],
+                        qty_effective=float(lot["qty"]),
+                        needed=bool(is_needed),
+                        p=p_val,
+                    )
+                )
+            parts_out.append(
+                dict(
+                    rm_code=pr["rm_code"],
+                    qty_per_fg=pr["qty_per_fg"],
+                    pooled=pr["pooled"],
+                    need=pr["need"],
+                    free_before=pr["free_before"],
+                    lots=lots_out,
+                )
+            )
+        return dict(segments=segs, expected_qty=L.planned_qty - todo + exp, parts=parts_out)
