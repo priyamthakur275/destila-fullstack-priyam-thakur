@@ -47,7 +47,7 @@ export function VendorDetailPage() {
           <div className="text-sm font-semibold text-slate-600">Delivers in</div>
           <div className="mt-2 text-[40px] leading-tight font-bold text-slate-900 tabular-nums">
             {data.median_actual_lead_days !== null
-              ? `${Math.round(data.median_actual_lead_days)} days`
+              ? `${Math.round(data.median_actual_lead_days)} ${Math.round(data.median_actual_lead_days) === 1 ? "day" : "days"}`
               : "—"}
           </div>
           <div className="mt-1 text-sm text-slate-600">Median actual lead time</div>
@@ -57,7 +57,7 @@ export function VendorDetailPage() {
           <div className="text-sm font-semibold text-slate-600">Promises</div>
           <div className="mt-2 text-[40px] leading-tight font-bold text-slate-900 tabular-nums">
             {data.median_promised_lead_days !== null
-              ? `${Math.round(data.median_promised_lead_days)} days`
+              ? `${Math.round(data.median_promised_lead_days)} ${Math.round(data.median_promised_lead_days) === 1 ? "day" : "days"}`
               : "—"}
           </div>
           <div className="mt-1 text-sm text-slate-600">Median promised lead time</div>
@@ -68,7 +68,9 @@ export function VendorDetailPage() {
           <div className="mt-2 text-[40px] leading-tight font-bold text-[#15803d] tabular-nums">
             {formatShare(data.qc_yield)}
           </div>
-          <div className="mt-1 text-sm text-slate-600">Share accepted in quality check</div>
+          <div className="mt-1 text-sm text-slate-600">
+            {formatShare(data.pct_received)} of ordered qty received
+          </div>
         </Card>
 
         <Card>
@@ -76,7 +78,9 @@ export function VendorDetailPage() {
           <div className="mt-2 text-[40px] leading-tight font-bold text-slate-900 tabular-nums">
             {data.open_pos.length}
           </div>
-          <div className="mt-1 text-sm text-slate-600">Out of {data.po_lines} PO lines</div>
+          <div className="mt-1 text-sm text-slate-600">
+            Out of {data.po_lines} PO {data.po_lines === 1 ? "line" : "lines"}
+          </div>
         </Card>
       </div>
 

@@ -22,19 +22,26 @@ export function PoDetailPage() {
     enabled: Boolean(po),
   });
 
+  const data = query.data;
+  const vendorId = data?.header.vendor.vendor_id ?? "";
+  const vendorQuery = useQuery({
+    queryKey: ["vendor", vendorId, asOf, month],
+    queryFn: () => api.vendor(vendorId, asOf, month),
+    enabled: Boolean(vendorId),
+  });
+
   if (query.isLoading) return <CalculatingSkeleton />;
   if (query.error) return <ErrorBanner message={(query.error as Error).message} />;
-  const data = query.data;
   if (!data) return null;
 
   const { header } = data;
   const vendor = header.vendor;
+  const vendorStats = vendorQuery.data;
+  const medProm = vendor.median_promised_lead_days;
+  const medAct = vendor.median_actual_lead_days;
   const promisedTip =
-    vendor.median_promised_lead_days !== null &&
-    vendor.median_promised_lead_days !== undefined &&
-    vendor.median_actual_lead_days !== null &&
-    vendor.median_actual_lead_days !== undefined
-      ? `This supplier promises ${Math.round(vendor.median_promised_lead_days)} days on average but actually delivers in ${Math.round(vendor.median_actual_lead_days)} days.`
+    medProm !== null && medProm !== undefined && medAct !== null && medAct !== undefined
+      ? `This supplier promises ${Math.round(medProm)} ${Math.round(medProm) === 1 ? "day" : "days"} on average but actually delivers in ${Math.round(medAct)} ${Math.round(medAct) === 1 ? "day" : "days"}.`
       : "Supplier promised dates are frequently delayed.";
 
   return (
@@ -68,6 +75,23 @@ export function PoDetailPage() {
                 </Link>{" "}
                 ({vendor.lane})
               </span>
+              {vendorStats && (
+                <span>
+                  {vendorStats.open_pos.length} open{" "}
+                  {vendorStats.open_pos.length === 1 ? "PO" : "POs"} ({vendorStats.po_lines} PO{" "}
+                  {vendorStats.po_lines === 1 ? "line" : "lines"}) · Delivers in{" "}
+                  <strong className="text-slate-900">
+                    {vendorStats.median_actual_lead_days !== null
+                      ? `${Math.round(vendorStats.median_actual_lead_days)} ${Math.round(vendorStats.median_actual_lead_days) === 1 ? "day" : "days"}`
+                      : "—"}
+                  </strong>{" "}
+                  (promises{" "}
+                  {vendorStats.median_promised_lead_days !== null
+                    ? `${Math.round(vendorStats.median_promised_lead_days)} ${Math.round(vendorStats.median_promised_lead_days) === 1 ? "day" : "days"}`
+                    : "—"}
+                  )
+                </span>
+              )}
               <span>
                 Buyer: <strong className="text-slate-900">{header.buyer_name}</strong>
               </span>

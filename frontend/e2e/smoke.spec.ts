@@ -51,6 +51,19 @@ test("M3B checks: Month fits 1080p, What-if empty & Try it, Inbox, 1366 fit, and
   await page.goto("/orders/SO-144/products/HB-4B-GB?month=2026-11&as_of=2026-11-01");
   await expect(page.getByText(/so it arrives before month end/)).toBeVisible();
 
+  // 4c. PO -> Supplier drill-down from product page
+  await page.getByRole("link", { name: "PO-4490" }).click();
+  await expect(page).toHaveURL(/\/pos\/PO-4490/);
+  await expect(page.getByText("Anatolia Burner Systems")).toBeVisible();
+  await expect(page.getByText(/Import/)).toBeVisible();
+  await expect(page.getByText(/1 open PO/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Anatolia Burner Systems" }).click();
+  await expect(page).toHaveURL(/\/vendors\/V30/);
+  await expect(page.getByRole("heading", { name: "Anatolia Burner Systems" })).toBeVisible();
+  await expect(page.getByText("Open purchase orders")).toBeVisible();
+  await expect(page.getByRole("link", { name: "PO-4780" })).toBeVisible();
+
   await page.goto("/data");
   await expect(page.getByText(/1 Nov → 26 Oct/)).toBeVisible();
 
