@@ -89,7 +89,7 @@ def _run_engine(
 def _get_day_flags(as_of: str, month: str) -> dict[str, str]:
     _, df_m, _ = _run_engine(as_of, month)
     _, df_d, _ = _run_engine(as_of, month, frozenset([("horizon", "build_date")]))
-    return compute_day_flags(df_m, df_d)
+    return compute_day_flags(df_m, df_d, as_of=as_of)
 
 
 @lru_cache(maxsize=32)
@@ -469,7 +469,13 @@ def get_meta():
     }
 
 
-FLAG_SEVERITY = {"Built": 0, "On track": 1, "At risk": 2, "Unlikely on the day": 3}
+FLAG_SEVERITY = {
+    "Built": 0,
+    "On track": 1,
+    "At risk": 2,
+    "Behind plan": 3,
+    "Unlikely on the day": 4,
+}
 
 
 @app.get("/api/orders")
@@ -487,7 +493,20 @@ def list_orders(
     for _, orow in rollup(df, "order").iterrows():
         so_id = str(orow["so_id"])
         lines = df[df["so_id"] == so_id]
-        worst = max((flags[l] for l in lines["plan_line_id"]), key=lambda f: FLAG_SEVERITY[f])
+        line_flags = [flags[l] for l in lines["plan_line_id"]]
+        total_lines = len(line_flags)
+        behind_lines = sum(1 for f in line_flags if f == "Behind plan")
+        unlikely_lines = sum(1 for f in line_flags if f == "Unlikely on the day")
+        at_risk_lines = sum(1 for f in line_flags if f == "At risk")
+        worst = max(line_flags, key=lambda f: FLAG_SEVERITY[f])
+        if behind_lines > 0:
+            status_summary = f"{behind_lines} of {total_lines} lines behind plan"
+        elif unlikely_lines > 0:
+            status_summary = f"{unlikely_lines} of {total_lines} lines unlikely"
+        elif at_risk_lines > 0:
+            status_summary = f"{at_risk_lines} of {total_lines} lines at risk"
+        else:
+            status_summary = "On track"
         cid = str(so_table.loc[so_id, "customer_id"]) if so_id in so_table.index else ""
         due = so_table.loc[so_id, "due_date"].strftime("%Y-%m-%d") if so_id in so_table.index else None
         rows.append(
@@ -497,7 +516,12 @@ def list_orders(
                 "due_date": due,
                 **_serialize_rollup_row(orow),
                 "products": int(lines["fg_code"].nunique()),
+                "total_lines": total_lines,
+                "behind_lines": behind_lines,
+                "unlikely_lines": unlikely_lines,
+                "at_risk_lines": at_risk_lines,
                 "worst_day_flag": worst,
+                "day_status_summary": status_summary,
             }
         )
     rows.sort(key=lambda r: -r["value_at_risk"])

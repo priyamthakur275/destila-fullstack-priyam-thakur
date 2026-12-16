@@ -1,29 +1,76 @@
 import { expect, test } from "@playwright/test";
 
-test("M3 smoke flow: month -> chase -> whatif -> inbox and 1366 fit", async ({ page }) => {
+test("M3B checks: Month fits 1080p, What-if empty & Try it, Inbox, 1366 fit, and >=14px text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+
+  // 1. Month screen fits within 1920x1080 with no vertical scroll, 3 actions, clean subline
   await page.goto("/");
   await expect(page.getByText("43%", { exact: true })).toBeVisible();
+  await expect(page.locator("table tbody tr")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "View full chase list" })).toBeVisible();
+  const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(scrollHeight).toBeLessThanOrEqual(1080);
 
-  // First "Do these first" row links to chase list with PO-4785 highlighted
-  const firstAction = page.locator("table tbody tr").first();
-  await expect(firstAction).toContainText("Approve PO-4785");
-  await firstAction.click();
+  // 2. What-if empty state shows guidance rather than 43% -> 43%
+  await page.goto("/whatif");
+  await expect(
+    page.getByText("Pick a delivery and a date, then press Add to see what it changes."),
+  ).toBeVisible();
 
-  await expect(page).toHaveURL(/\/chase/);
-  await expect(page.locator("table tbody tr").first()).toContainText("Approve PO-4785");
+  // 3. Chase -> Try it on row 1 (PO-4785) -> What-if shows 43% -> 48% and +₹1.2 Cr likely
+  await page.goto("/chase");
+  const row1 = page.locator("table tbody tr").first();
+  await expect(row1).toContainText("Approve PO-4785");
+  await row1.getByRole("button", { name: "Try it" }).click();
 
-  // Click Try it on PO-4785 -> What-if shows 43% -> higher after value
-  await page.locator("table tbody tr").first().getByRole("button", { name: "Try it" }).click();
   await expect(page).toHaveURL(/\/whatif/);
   await expect(page.getByText("43%", { exact: true })).toBeVisible();
   await expect(page.getByText("48%", { exact: true })).toBeVisible();
+  await expect(page.getByText("+₹1.2 Cr likely")).toBeVisible();
 
-  // Open Inbox -> shows 518 open problems and ₹34.8 Cr
+  // 4. Inbox overview shows 518 open problems and ₹34.8 Cr
   await page.goto("/inbox");
   await expect(page.getByText("518 open problems")).toBeVisible();
   await expect(page.getByText("₹34.8 Cr at risk")).toBeVisible();
 
-  // Verify no horizontal scroll at 1366x768
+  // 5. Enforce computed font-size >= 14px on every visible text node across /, /chase, /inbox, /data
+  for (const route of ["/", "/chase", "/inbox", "/data"]) {
+    await page.goto(route);
+    await page.waitForTimeout(400);
+    const offenders = await page.evaluate(() => {
+      const bad: { text: string; fontSize: number; tag: string }[] = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        const txt = (node.textContent || "").trim();
+        if (!txt) continue;
+        const el = node.parentElement;
+        if (!el) continue;
+        // Ignore Recharts SVG tick labels if inside SVG
+        if (el.closest("svg.recharts-surface") && el.tagName.toLowerCase() === "tspan") {
+          continue;
+        }
+        const style = window.getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") {
+          continue;
+        }
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        const fs = parseFloat(style.fontSize);
+        if (fs < 13.9) {
+          bad.push({ text: txt.slice(0, 60), fontSize: fs, tag: el.tagName });
+        }
+      }
+      return bad;
+    });
+    expect(offenders, `Font-size < 14px offenders on ${route}: ${JSON.stringify(offenders)}`).toEqual(
+      [],
+    );
+  }
+
+  // 6. Verify no horizontal scroll at 1366x768
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
   await expect(page.getByText("43%", { exact: true })).toBeVisible();

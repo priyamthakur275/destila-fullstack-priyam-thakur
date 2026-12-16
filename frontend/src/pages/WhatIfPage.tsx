@@ -91,9 +91,12 @@ export function WhatIfPage() {
     [overrides],
   );
 
+  const hasOverrides = Object.keys(overrides).length > 0;
+
   const simQuery = useQuery({
     queryKey: ["whatif", asOf, month, sortedOverridesKey],
     queryFn: () => api.whatif(asOf, month, overrides),
+    enabled: hasOverrides,
   });
 
   const addOverride = () => {
@@ -242,7 +245,13 @@ export function WhatIfPage() {
         )}
       </Card>
 
-      {simQuery.isLoading ? (
+      {!hasOverrides ? (
+        <Card>
+          <p className="text-lg text-slate-700">
+            Pick a delivery and a date, then press Add to see what it changes.
+          </p>
+        </Card>
+      ) : simQuery.isLoading ? (
         <CalculatingSkeleton />
       ) : simQuery.error ? (
         <ErrorBanner message={(simQuery.error as Error).message} />

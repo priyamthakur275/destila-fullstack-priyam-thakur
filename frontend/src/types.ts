@@ -118,7 +118,12 @@ export interface OrderSummaryRow extends RollupMetrics {
   customer_name: string;
   due_date: string | null;
   products: number;
+  total_lines: number;
+  behind_lines: number;
+  unlikely_lines: number;
+  at_risk_lines: number;
   worst_day_flag: string;
+  day_status_summary: string;
 }
 
 export interface OrdersListResponse {

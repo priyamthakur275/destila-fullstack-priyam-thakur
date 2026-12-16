@@ -4,6 +4,7 @@ import {
   formatDateWithYear,
   formatDayAxis,
   formatFullRupees,
+  formatLakhsAxis,
   formatMoney,
   formatPieces,
   formatShare,
@@ -36,11 +37,14 @@ describe("percent, dates, and pieces", () => {
     expect(formatShare(0)).toBe("0%");
   });
 
-  it("formats dates and pieces cleanly", () => {
+  it("formats dates, pieces, and uniform lakh y-axis ticks cleanly", () => {
     expect(formatShortDate("2026-12-15")).toBe("Tue 15 Dec");
     expect(formatDayAxis("2026-12-15")).toBe("Tue 15");
     expect(formatDateWithYear("2026-12-15")).toBe("15 Dec 2026");
     expect(formatPieces(1200)).toBe("1,200 pcs");
+    expect(formatLakhsAxis(0)).toBe("₹0");
+    expect(formatLakhsAxis(3_000_000)).toBe("₹30 L");
+    expect(formatLakhsAxis(12_000_000)).toBe("₹120 L");
   });
 });
 

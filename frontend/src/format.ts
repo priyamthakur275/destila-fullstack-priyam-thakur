@@ -70,6 +70,12 @@ export function formatSignedMoney(value: number): string {
   return "₹0";
 }
 
+export function formatLakhsAxis(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return "₹0";
+  const lakhs = Math.round(value / 100_000);
+  return `₹${formatIndianInt(lakhs)} L`;
+}
+
 export function moneyStepForTotal(total: number): number {
   const abs = Math.abs(total);
   if (abs >= 9_995_000) return 1_000_000;

@@ -81,7 +81,7 @@ export function OrdersPage() {
                 <th className="py-2.5 pr-4 font-semibold text-right">Likely value</th>
                 <th className="py-2.5 pr-4 font-semibold text-right">Likely</th>
                 <th className="py-2.5 pr-4 font-semibold text-right">At risk</th>
-                <th className="py-2.5 font-semibold">Worst day status</th>
+                <th className="py-2.5 font-semibold">Day status</th>
               </tr>
             </thead>
             <tbody>
@@ -115,7 +115,10 @@ export function OrdersPage() {
                     <MoneyText value={ord.value_at_risk} />
                   </td>
                   <td className="py-3">
-                    <StatusChip tone={dayFlagTone(ord.worst_day_flag)} label={ord.worst_day_flag} />
+                    <StatusChip
+                      tone={dayFlagTone(ord.worst_day_flag)}
+                      label={ord.day_status_summary || ord.worst_day_flag}
+                    />
                   </td>
                 </tr>
               ))}

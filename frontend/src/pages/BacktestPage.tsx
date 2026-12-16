@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -50,6 +51,11 @@ export function BacktestPage() {
     actual: b.actual_mean !== null ? Math.round(b.actual_mean * 100) : 0,
   }));
 
+  const v4MissPts = Math.round(nov.summary.mae_pair * 100);
+  const historyWithLiveV4 = historyRows.map((r) =>
+    r.version === "v4" ? { ...r, avg_miss: `±${v4MissPts} pts` } : r,
+  );
+
   return (
     <div className="space-y-6">
       <Breadcrumbs items={[{ label: "Back-test" }]} />
@@ -76,14 +82,30 @@ export function BacktestPage() {
         >
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={calData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <BarChart data={calData} margin={{ top: 24, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="bucket" tick={{ fill: "#334155", fontSize: 13 }} />
-                <YAxis unit="%" domain={[0, 100]} tick={{ fill: "#334155", fontSize: 13 }} />
+                <XAxis dataKey="bucket" tick={{ fill: "#334155", fontSize: 14 }} />
+                <YAxis unit="%" domain={[0, 110]} tick={{ fill: "#334155", fontSize: 14 }} />
                 <Tooltip formatter={(val) => `${val}%`} />
-                <Legend />
-                <Bar dataKey="predicted" name="We said" fill="#1d4ed8" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="actual" name="Actually built" fill="#15803d" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Legend wrapperStyle={{ fontSize: "14px" }} />
+                <Bar dataKey="predicted" name="We said" fill="#1d4ed8" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  <LabelList
+                    dataKey="predicted"
+                    position="top"
+                    formatter={(v: unknown) => `${v}%`}
+                    fill="#1e3a8a"
+                    fontSize={14}
+                  />
+                </Bar>
+                <Bar dataKey="actual" name="Actually built" fill="#15803d" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  <LabelList
+                    dataKey="actual"
+                    position="top"
+                    formatter={(v: unknown) => `${v}%`}
+                    fill="#14532d"
+                    fontSize={14}
+                  />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -110,11 +132,11 @@ export function BacktestPage() {
                   <th className="py-2 pr-3 font-semibold">Change</th>
                   <th className="py-2 pr-3 font-semibold text-right">Nov predicted</th>
                   <th className="py-2 pr-3 font-semibold text-right">Actual</th>
-                  <th className="py-2 font-semibold text-right">Brier</th>
+                  <th className="py-2 font-semibold text-right">Average miss per product</th>
                 </tr>
               </thead>
               <tbody>
-                {historyRows.map((row) => (
+                {historyWithLiveV4.map((row) => (
                   <tr
                     key={row.version}
                     className={`border-b border-slate-100 ${row.version === "v4" ? "bg-[#f0fdf4]/60 font-semibold" : ""}`}
@@ -123,7 +145,7 @@ export function BacktestPage() {
                     <td className="py-2.5 pr-3 text-slate-700">{row.change}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">{row.nov_predicted}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">{row.nov_actual}</td>
-                    <td className="py-2.5 text-right tabular-nums">{row.brier}</td>
+                    <td className="py-2.5 text-right tabular-nums whitespace-nowrap">{row.avg_miss}</td>
                   </tr>
                 ))}
               </tbody>

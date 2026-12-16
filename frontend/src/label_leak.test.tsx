@@ -251,6 +251,11 @@ function mockPayload(url: string): unknown {
           readiness: 0.85,
           products: 1,
           worst_day_flag: "On track",
+          total_lines: 1,
+          behind_lines: 0,
+          unlikely_lines: 0,
+          at_risk_lines: 0,
+          day_status_summary: "On track",
         },
       ],
     };
@@ -482,7 +487,7 @@ const ROUTES: { path: string; readyText: string }[] = [
   { path: "/pos/PO-4785?month=2026-12&as_of=2026-12-15", readyText: "Supplier promised (often late)" },
   { path: "/vendors/V26?month=2026-12&as_of=2026-12-15", readyText: "Open purchase orders" },
   { path: "/chase?month=2026-12&as_of=2026-12-15", readyText: "Gains if done (₹)" },
-  { path: "/whatif?month=2026-12&as_of=2026-12-15", readyText: "What-if simulator" },
+  { path: "/whatif?add=PO-4785&date=2026-12-16&month=2026-12&as_of=2026-12-15", readyText: "Plan value gained" },
   { path: "/backtest?month=2026-12&as_of=2026-12-15", readyText: "How the score got better" },
   { path: "/inbox?month=2026-12&as_of=2026-12-15", readyText: "518 open problems" },
   { path: "/inbox?mode=mylist&month=2026-12&as_of=2026-12-15", readyText: "Call first" },
@@ -508,5 +513,29 @@ describe("no internal label leak on any route", () => {
 
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(FORBIDDEN_PATTERN);
+  });
+
+  it("month page Built + Likely still to build tiles sum to the displayed Likely total", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("43%")).toBeTruthy();
+    });
+
+    expect(screen.getByText("₹3.2 Cr")).toBeTruthy();
+    expect(screen.getByText("₹6.8 Cr")).toBeTruthy();
+    expect(
+      screen.getByText((_, el) => el?.tagName === "DIV" && el?.textContent === "Out of ₹10.0 Cr likely total"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/planned/)).toBeNull();
   });
 });

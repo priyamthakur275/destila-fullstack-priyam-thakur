@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -273,6 +274,18 @@ export function InboxPage() {
     summary.by_stage.map((s) => s.value_at_risk),
     summary.totals.value_at_risk,
   );
+  const allocatedCustomerValues = allocatePartsToTotal(
+    summary.by_customer.map((c) => c.value_at_risk),
+    summary.totals.value_at_risk,
+  );
+  const customerChartData = summary.by_customer.map((c, idx) => ({
+    ...c,
+    displayLabel: formatMoney(allocatedCustomerValues[idx] ?? c.value_at_risk),
+  }));
+  const ownerChartData = summary.by_owner.map((o) => ({
+    ...o,
+    displayLabel: formatMoney(o.bottleneck_value_at_risk),
+  }));
 
   const isNodeOpen = (key: string) => expandedNodes[key] ?? defaultExpanded;
   const toggleNode = (key: string) =>
@@ -352,7 +365,7 @@ export function InboxPage() {
                   }}
                   className="text-left rounded-xl border border-slate-200 bg-white hover:border-blue-700 hover:bg-blue-50/40 p-3.5 transition-colors cursor-pointer"
                 >
-                  <div className="text-xs font-semibold text-slate-500">Stage {st.stage_order}</div>
+                  <div className="text-sm font-semibold text-slate-500">Stage {st.stage_order}</div>
                   <div className="mt-1 font-semibold text-slate-900 text-sm leading-snug">
                     {st.stage}
                   </div>
@@ -373,24 +386,26 @@ export function InboxPage() {
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    data={summary.by_customer}
+                    data={customerChartData}
                     layout="vertical"
-                    margin={{ top: 4, right: 24, left: 16, bottom: 4 }}
+                    margin={{ top: 4, right: 86, left: 16, bottom: 4 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                     <XAxis
                       type="number"
                       tickFormatter={(v: number) => formatMoney(v)}
-                      tick={{ fill: "#334155", fontSize: 12 }}
+                      tick={{ fill: "#334155", fontSize: 14 }}
                     />
                     <YAxis
                       type="category"
                       dataKey="customer"
-                      width={175}
-                      tick={{ fill: "#0f172a", fontSize: 13 }}
+                      width={190}
+                      tick={{ fill: "#0f172a", fontSize: 14 }}
                     />
                     <Tooltip formatter={(val) => formatFullRupees(Number(val))} />
-                    <Bar dataKey="value_at_risk" name="At risk" fill="#b91c1c" radius={[0, 4, 4, 0]} isAnimationActive={false} />
+                    <Bar dataKey="value_at_risk" name="At risk" fill="#b91c1c" radius={[0, 4, 4, 0]} isAnimationActive={false}>
+                      <LabelList dataKey="displayLabel" position="right" fill="#0f172a" fontSize={14} />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -400,21 +415,21 @@ export function InboxPage() {
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    data={summary.by_owner}
+                    data={ownerChartData}
                     layout="vertical"
-                    margin={{ top: 4, right: 24, left: 16, bottom: 4 }}
+                    margin={{ top: 4, right: 86, left: 16, bottom: 4 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                     <XAxis
                       type="number"
                       tickFormatter={(v: number) => formatMoney(v)}
-                      tick={{ fill: "#334155", fontSize: 12 }}
+                      tick={{ fill: "#334155", fontSize: 14 }}
                     />
                     <YAxis
                       type="category"
                       dataKey="owner"
-                      width={130}
-                      tick={{ fill: "#0f172a", fontSize: 13 }}
+                      width={135}
+                      tick={{ fill: "#0f172a", fontSize: 14 }}
                     />
                     <Tooltip
                       content={({ active, payload }) => {
@@ -443,7 +458,9 @@ export function InboxPage() {
                       fill="#1d4ed8"
                       radius={[0, 4, 4, 0]}
                       isAnimationActive={false}
-                    />
+                    >
+                      <LabelList dataKey="displayLabel" position="right" fill="#0f172a" fontSize={14} />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -657,7 +674,7 @@ export function InboxPage() {
                                           <div className="mt-2 overflow-x-auto">
                                             <table className="w-full text-left border-collapse">
                                               <thead>
-                                                <tr className="border-b border-slate-200 text-xs text-slate-600">
+                                                <tr className="border-b border-slate-200 text-sm text-slate-600">
                                                   <th className="py-1.5 pr-3 font-semibold">Part</th>
                                                   <th className="py-1.5 pr-3 font-semibold text-right">Needed vs usable</th>
                                                   <th className="py-1.5 pr-3 font-semibold">Stage</th>
@@ -673,7 +690,7 @@ export function InboxPage() {
                                                   <tr key={item.row_id} className="border-b border-slate-100 last:border-b-0">
                                                     <td className="py-2 pr-3">
                                                       <div className="font-medium text-slate-900">{item.rm_name}</div>
-                                                      <div className="text-xs text-slate-500">{item.rm_code}</div>
+                                                      <div className="text-sm text-slate-500">{item.rm_code}</div>
                                                       {item.usable_mismatch && (
                                                         <div className="mt-1">
                                                           <StatusChip

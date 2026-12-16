@@ -54,9 +54,33 @@ def test_orders_list_sums_to_month(client):
     month = client.get("/api/month").json()
     orders = client.get("/api/orders").json()["orders"]
     assert sum(o["expected_value"] for o in orders) == pytest.approx(month["expected_value"], abs=0.01)
-    assert all(o["worst_day_flag"] in {"Built", "On track", "At risk", "Unlikely on the day"} for o in orders)
+    assert all(
+        o["worst_day_flag"] in {"Built", "On track", "At risk", "Behind plan", "Unlikely on the day"}
+        for o in orders
+    )
     vals = [o["value_at_risk"] for o in orders]
     assert vals == sorted(vals, reverse=True)
+
+
+def test_day_flag_behind_plan_vs_unlikely(client):
+    dec3 = client.get("/api/days/2026-12-03?as_of=2026-12-15&month=2026-12")
+    assert dec3.status_code == 200
+    dec3_lines = [l for o in dec3.json()["orders"] for l in o["lines"] if l["built_qty"] < l["planned_qty"]]
+    assert len(dec3_lines) > 0
+    assert all(l["day_flag"] == "Behind plan" for l in dec3_lines)
+
+    dec21 = client.get("/api/days/2026-12-21?as_of=2026-12-15&month=2026-12")
+    assert dec21.status_code == 200
+    dec21_lines = [l for o in dec21.json()["orders"] for l in o["lines"]]
+    assert any(l["day_flag"] == "Unlikely on the day" for l in dec21_lines)
+
+
+def test_action_text_formatted_dates(client):
+    rows = client.get("/api/chase?limit=50").json()["rows"]
+    so172 = [r for r in rows if r["event"] == "nopo:SO-172:RM-MTB-75"][0]
+    assert so172["action"] == "Raise PO for Motor mounting bracket 75 on SO-172 by Sat 19 Dec"
+    po4827 = [r for r in rows if r["event"] == "PO-4827"][0]
+    assert po4827["action"].endswith("needed by Mon 21 Dec")
 
 
 def test_month_tiles_add_up(client):

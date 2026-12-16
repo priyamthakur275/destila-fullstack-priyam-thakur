@@ -16,6 +16,7 @@ import {
   allocatePartsToTotal,
   formatDayAxis,
   formatFullRupees,
+  formatLakhsAxis,
   formatMoney,
   formatMonthEndDate,
   formatMonthFull,
@@ -82,65 +83,73 @@ export function MonthPage() {
     readiness: d.readiness,
   }));
 
+  const maxDayValue = Math.max(0, ...chartData.map((d) => d.planned_value));
+  const yTicks =
+    maxDayValue <= 13_000_000
+      ? [0, 3_000_000, 6_000_000, 9_000_000, 12_000_000]
+      : undefined;
+
+  const top3 = data.top_actions.slice(0, 3);
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <Card className="lg:col-span-6 flex flex-col justify-center">
-          <div className="text-sm font-semibold uppercase tracking-wide text-slate-600 mb-2">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <Card className="lg:col-span-6 p-5 flex flex-col justify-center">
+          <div className="text-sm font-semibold uppercase tracking-wide text-slate-600 mb-1">
             Plan readiness
           </div>
           <div className="text-[96px] leading-none font-bold tracking-tight text-slate-900 tabular-nums">
             {formatShare(data.readiness)}
           </div>
-          <p className="mt-4 text-xl text-slate-800">
+          <p className="mt-2.5 text-lg text-slate-800">
             of {formatMonthFull(month)}&apos;s plan value is likely to be built by{" "}
             {formatMonthEndDate(month)}
           </p>
-          <p className="mt-2 text-base text-slate-600">
-            <MoneyText value={data.expected_value} className="font-semibold text-slate-900" /> likely of{" "}
-            <MoneyText value={data.planned_value} className="font-semibold text-slate-900" /> planned · As of{" "}
+          <p className="mt-1 text-base text-slate-700">
+            <MoneyText value={data.expected_value} className="font-semibold text-slate-900" /> likely ·{" "}
+            <MoneyText value={data.value_at_risk} className="font-semibold text-[#b91c1c]" /> at risk · As of{" "}
             {formatShortDate(data.context.as_of)}
           </p>
         </Card>
 
         <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card className="flex flex-col justify-between border-[#bbf7d0] bg-[#f0fdf4]/40">
+          <Card className="p-5 flex flex-col justify-between border-[#bbf7d0] bg-[#f0fdf4]/40">
             <div className="text-sm font-semibold text-[#15803d]">Built so far</div>
-            <div className="mt-3 text-[40px] leading-tight font-bold text-[#15803d] tabular-nums">
+            <div className="my-2 text-[40px] leading-tight font-bold text-[#15803d] tabular-nums">
               <MoneyText value={dispBuilt} />
             </div>
-            <div className="mt-2 text-sm text-slate-700 tabular-nums">
+            <div className="text-sm text-slate-700 tabular-nums">
               {formatPieces(data.built_qty)}
             </div>
           </Card>
 
-          <Card className="flex flex-col justify-between">
+          <Card className="p-5 flex flex-col justify-between">
             <div className="text-sm font-semibold text-slate-700">Likely still to build</div>
-            <div className="mt-3 text-[40px] leading-tight font-bold text-slate-900 tabular-nums">
+            <div className="my-2 text-[40px] leading-tight font-bold text-slate-900 tabular-nums">
               <MoneyText value={dispLikelyRem} />
             </div>
-            <div className="mt-2 text-sm text-slate-600 tabular-nums">
+            <div className="text-sm text-slate-600 tabular-nums">
               Out of <MoneyText value={data.expected_value} /> likely total
             </div>
           </Card>
 
-          <Card className="flex flex-col justify-between border-[#fecaca] bg-[#fef2f2]/50">
+          <Card className="p-5 flex flex-col justify-between border-[#fecaca] bg-[#fef2f2]/50">
             <div className="text-sm font-semibold text-[#b91c1c]">At risk</div>
-            <div className="mt-3 text-[40px] leading-tight font-bold text-[#b91c1c] tabular-nums">
+            <div className="my-2 text-[40px] leading-tight font-bold text-[#b91c1c] tabular-nums">
               <MoneyText value={data.value_at_risk} />
             </div>
-            <div className="mt-2 text-sm text-[#b91c1c]">
+            <div className="text-sm text-[#b91c1c]">
               Value unlikely this month
             </div>
           </Card>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <Card
           title="Why it is at risk"
           subtitle={`Total at risk ${formatMoney(data.value_at_risk)}`}
-          className="lg:col-span-5"
+          className="lg:col-span-5 p-5"
         >
           {reasonRows.length === 0 ? (
             <p className="text-slate-600">No value at risk for this month.</p>
@@ -172,13 +181,13 @@ export function MonthPage() {
         <Card
           title="Plan by day"
           subtitle="Click any day bar to inspect its orders"
-          className="lg:col-span-7"
+          className="lg:col-span-7 p-5"
         >
-          <div className="h-64 w-full">
+          <div className="h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={chartData}
-                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                margin={{ top: 6, right: 8, left: 4, bottom: 0 }}
                 onClick={(state) => {
                   const payload = state?.activePayload?.[0]?.payload as { build_date?: string } | undefined;
                   if (payload?.build_date) {
@@ -187,11 +196,12 @@ export function MonthPage() {
                 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: "#334155", fontSize: 12 }} interval={1} />
+                <XAxis dataKey="label" tick={{ fill: "#334155", fontSize: 14 }} interval={2} />
                 <YAxis
-                  tickFormatter={(v: number) => formatMoney(v)}
-                  tick={{ fill: "#334155", fontSize: 12 }}
-                  width={78}
+                  ticks={yTicks}
+                  tickFormatter={(v: number) => formatLakhsAxis(v)}
+                  tick={{ fill: "#334155", fontSize: 14 }}
+                  width={76}
                 />
                 <Tooltip
                   formatter={(value, name) => [formatFullRupees(Number(value)), String(name)]}
@@ -227,7 +237,7 @@ export function MonthPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-5 text-sm text-slate-700">
+          <div className="mt-2 flex flex-wrap items-center gap-5 text-sm text-slate-700">
             <span className="inline-flex items-center gap-2">
               <span className="w-3 h-3 rounded-sm bg-[#15803d]" /> Built so far
             </span>
@@ -243,8 +253,48 @@ export function MonthPage() {
 
       <Card
         title="Do these first"
-        subtitle="Top 5 actions ranked by plan value gained if resolved"
-        right={
+        subtitle="Top 3 actions ranked by plan value gained if resolved"
+        className="p-5"
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 text-sm text-slate-600">
+                <th className="py-2 pr-4 font-semibold">Action</th>
+                <th className="py-2 pr-4 font-semibold">Owner</th>
+                <th className="py-2 pr-4 font-semibold text-right">Gains</th>
+                <th className="py-2 font-semibold text-right">Needed by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {top3.map((row) => (
+                <tr
+                  key={row.event}
+                  onClick={() => navigate(buildHref("/chase", { highlight: row.event }))}
+                  className="border-b border-slate-100 hover:bg-blue-50/50 cursor-pointer"
+                >
+                  <td className="py-2.5 pr-4 font-medium text-blue-700 hover:underline">
+                    {row.action}
+                  </td>
+                  <td className="py-2.5 pr-4 text-slate-800 whitespace-nowrap">
+                    {row.owner.name}
+                    <span className="text-slate-600 text-sm ml-1.5">({row.owner.role})</span>
+                  </td>
+                  <td
+                    title={formatFullRupees(row.value_gain)}
+                    className="py-2.5 pr-4 text-right font-semibold text-[#15803d] tabular-nums whitespace-nowrap"
+                  >
+                    {formatSignedMoney(row.value_gain)}
+                  </td>
+                  <td className="py-2.5 text-right text-slate-700 whitespace-nowrap">
+                    {formatShortDate(row.needed_by)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-3">
           <button
             type="button"
             onClick={() => navigate(buildHref("/chase"))}
@@ -252,45 +302,6 @@ export function MonthPage() {
           >
             View full chase list
           </button>
-        }
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 text-sm text-slate-600">
-                <th className="py-2.5 pr-4 font-semibold">Action</th>
-                <th className="py-2.5 pr-4 font-semibold">Owner</th>
-                <th className="py-2.5 pr-4 font-semibold text-right">Gains</th>
-                <th className="py-2.5 font-semibold text-right">Needed by</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.top_actions.map((row) => (
-                <tr
-                  key={row.event}
-                  onClick={() => navigate(buildHref("/chase", { highlight: row.event }))}
-                  className="border-b border-slate-100 hover:bg-blue-50/50 cursor-pointer"
-                >
-                  <td className="py-3 pr-4 font-medium text-blue-700 hover:underline">
-                    {row.action}
-                  </td>
-                  <td className="py-3 pr-4 text-slate-800 whitespace-nowrap">
-                    {row.owner.name}
-                    <span className="text-slate-500 text-sm ml-1.5">({row.owner.role})</span>
-                  </td>
-                  <td
-                    title={formatFullRupees(row.value_gain)}
-                    className="py-3 pr-4 text-right font-semibold text-[#15803d] tabular-nums whitespace-nowrap"
-                  >
-                    {formatSignedMoney(row.value_gain)}
-                  </td>
-                  <td className="py-3 text-right text-slate-700 whitespace-nowrap">
-                    {formatShortDate(row.needed_by)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </Card>
     </div>

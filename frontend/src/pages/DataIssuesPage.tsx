@@ -26,8 +26,8 @@ function formatIssueMetric(issue: DataIssueItem): { big: string; detail?: string
   }
   if (issue.id === "D5") {
     return {
-      big: `Anchor ${c.as_of_anchor}`,
-      detail: `1 Nov check anchored on ${c.backtest_anchor}`,
+      big: "1 Nov check used the 26 Oct stock count",
+      detail: "since there is no snapshot on 1 Nov",
     };
   }
   if (issue.id === "D8") {

@@ -4,27 +4,27 @@
     "change": "All-or-nothing lines, approval lead curve, planned build-day deadline",
     "nov_predicted": "25.0%",
     "nov_actual": "54.0%",
-    "brier": "\u2014"
+    "avg_miss": "\u2014"
   },
   {
     "version": "v2",
     "change": "Daily arrival rate by PO age and partial credit per unit",
     "nov_predicted": "34.2%",
     "nov_actual": "54.0%",
-    "brier": "0.180"
+    "avg_miss": "\u00b128 pts"
   },
   {
     "version": "v3",
     "change": "Month-end deadline, current plan worked before prior backlog",
     "nov_predicted": "46.7%",
     "nov_actual": "54.0%",
-    "brier": "0.124"
+    "avg_miss": "\u00b125 pts"
   },
   {
     "version": "v4",
     "change": "Shortfall recovery rate fitted on October only (no look-ahead)",
     "nov_predicted": "52.2%",
     "nov_actual": "54.0%",
-    "brier": "0.123"
+    "avg_miss": "\u00b127 pts"
   }
 ]

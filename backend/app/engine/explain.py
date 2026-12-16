@@ -6,10 +6,18 @@ import pandas as pd
 from app.engine.chase import chase_list
 
 
-def day_flag_label(planned_qty: float, built_qty: float, expected_qty_day: float) -> str:
+def day_flag_label(
+    planned_qty: float,
+    built_qty: float,
+    expected_qty_day: float,
+    build_date: pd.Timestamp | str | None = None,
+    as_of: pd.Timestamp | str | None = None,
+) -> str:
     todo = planned_qty - built_qty
     if todo <= 0:
         return "Built"
+    if build_date is not None and as_of is not None and pd.Timestamp(build_date) < pd.Timestamp(as_of):
+        return "Behind plan"
     p_day = (expected_qty_day - built_qty) / todo
     if p_day >= 0.8:
         return "On track"
@@ -18,12 +26,22 @@ def day_flag_label(planned_qty: float, built_qty: float, expected_qty_day: float
     return "Unlikely on the day"
 
 
-def compute_day_flags(df_month: pd.DataFrame, df_day: pd.DataFrame) -> dict[str, str]:
+def compute_day_flags(
+    df_month: pd.DataFrame,
+    df_day: pd.DataFrame,
+    as_of: pd.Timestamp | str | None = None,
+) -> dict[str, str]:
     day_exp = dict(zip(df_day["plan_line_id"], df_day["expected_qty"]))
     flags: dict[str, str] = {}
     for r in df_month.itertuples():
         exp_d = float(day_exp.get(r.plan_line_id, r.expected_qty))
-        flags[r.plan_line_id] = day_flag_label(float(r.planned_qty), float(r.built_qty), exp_d)
+        flags[r.plan_line_id] = day_flag_label(
+            float(r.planned_qty),
+            float(r.built_qty),
+            exp_d,
+            build_date=r.build_date,
+            as_of=as_of,
+        )
     return flags
 
 
@@ -266,6 +284,13 @@ def compute_latest_raise(engine, month: str, parts: list[str]) -> str:
     return dt.strftime("%Y-%m-%d")
 
 
+def _fmt_short_date(dt_str: str | None) -> str:
+    if not dt_str:
+        return ""
+    ts = pd.Timestamp(dt_str)
+    return f"{ts.strftime('%a')} {ts.day} {ts.strftime('%b')}"
+
+
 def action_text(
     meta: dict,
     needed_by: str | None,
@@ -291,7 +316,7 @@ def action_text(
     parts_str = ", ".join(str(prod_names.get(c, c)) for c in parts_codes)
     vid = meta.get("vendor_id")
     vendor_str = str(vendor_names.get(str(vid), str(vid))) if vid and not pd.isna(vid) else "supplier"
-    needed_str = needed_by or ""
+    needed_str = _fmt_short_date(needed_by)
     needed_now = bool(
         engine is not None and needed_by and pd.Timestamp(needed_by) <= engine.t
     )
@@ -323,7 +348,7 @@ def action_text(
             engine is not None and pd.Timestamp(latest_raise) < engine.t
         ):
             return f"Raise PO for {parts_str} on {so_id} \u2014 already late, raise today"
-        return f"Raise PO for {parts_str} on {so_id} by {latest_raise}"
+        return f"Raise PO for {parts_str} on {so_id} by {_fmt_short_date(latest_raise)}"
 
     return ev
 

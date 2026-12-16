@@ -67,7 +67,7 @@ export function StatusChip({
 
 export function dayFlagTone(flag: string): Tone {
   if (flag === "Built" || flag === "On track") return "green";
-  if (flag === "At risk") return "amber";
+  if (flag === "At risk" || flag === "Behind plan") return "amber";
   if (flag === "Unlikely on the day") return "red";
   return "neutral";
 }

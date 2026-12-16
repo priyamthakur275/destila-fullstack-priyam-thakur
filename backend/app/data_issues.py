@@ -23,16 +23,20 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
         .loc[lambda s: s > 1]
         .index[:4]
     )
-    d1_examples = [f"{s}/{f}/{b}" for s, f, b in dup_triples]
+    d1_examples = [
+        f"{s} · {f} · {pd.Timestamp(b).day} {pd.Timestamp(b).strftime('%b')}"
+        for s, f, b in dup_triples
+    ]
 
     # D2: Duplicate po_line_id rows in raw purchase_order_lines
     raw_dups = list(pol.attrs.get("duplicate_po_line_ids", []))
 
     # D3: Exact duplicate rows in production_actuals
     act_dups = act[act.duplicated()]
+    act_dups_unique = act_dups.drop_duplicates(["build_date", "so_id", "fg_code"])
     d3_examples = [
-        f"{r.build_date.strftime('%Y-%m-%d')}:{r.so_id}:{r.fg_code}"
-        for r in act_dups.head(5).itertuples()
+        f"{r.so_id} · {r.fg_code} · {r.build_date.day} {r.build_date.strftime('%b')}"
+        for r in act_dups_unique.head(5).itertuples()
     ]
 
     # D4: Approved BOM parts never in inventory_snapshots
