@@ -13,6 +13,7 @@ STAGE_NAMES = [
 STAGE_ORDER = {name: idx for idx, name in enumerate(STAGE_NAMES, start=1)}
 SEVERITY_ORDER = ["Critical", "Warning", "Watch"]
 OWNER_OVERLAP_NOTE = "Orders can involve several owners, so owner totals overlap."
+BY_OWNER_NOTE = "Each product's value is counted once, under the person holding its furthest-behind part."
 
 
 def _clean_val(v):
@@ -103,6 +104,16 @@ def build_inbox_payload(d: dict[str, pd.DataFrame], engine) -> dict:
         )
 
     by_owner = []
+    bottleneck_rows = (
+        df_rows.assign(_neg_days=-df_rows["days_in_stage"].fillna(0))
+        .sort_values(["stage_order", "_neg_days", "row_id"])
+        .drop_duplicates(["so_id", "fg_code", "build_date"], keep="first")
+    )
+    bottleneck_var = (
+        bottleneck_rows.groupby("owner")["value_at_risk"]
+        .apply(lambda s: float(s.fillna(0.0).sum()))
+        .to_dict()
+    )
     for owner, sub in df_rows.groupby("owner", dropna=True):
         touched_orders = sorted(sub["so_id"].unique())
         owner_orders_var = float(sum(order_var.get(so, 0.0) for so in touched_orders))
@@ -112,10 +123,11 @@ def build_inbox_payload(d: dict[str, pd.DataFrame], engine) -> dict:
                 "rows": int(len(sub)),
                 "critical_rows": int((sub["severity"] == "Critical").sum()),
                 "distinct_orders": int(len(touched_orders)),
-                "value_at_risk": owner_orders_var,
+                "bottleneck_value_at_risk": float(bottleneck_var.get(owner, 0.0)),
+                "touched_value_at_risk": owner_orders_var,
             }
         )
-    by_owner.sort(key=lambda x: (-x["value_at_risk"], -x["rows"], x["owner"]))
+    by_owner.sort(key=lambda x: (-x["bottleneck_value_at_risk"], -x["rows"], x["owner"]))
 
     by_customer = []
     for cust, sub in df_rows.groupby("customer", dropna=True):
@@ -151,6 +163,7 @@ def build_inbox_payload(d: dict[str, pd.DataFrame], engine) -> dict:
         "by_severity": by_severity,
         "by_owner": by_owner,
         "note": OWNER_OVERLAP_NOTE,
+        "by_owner_note": BY_OWNER_NOTE,
         "by_customer": by_customer,
     }
 

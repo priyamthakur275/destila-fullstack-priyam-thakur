@@ -358,6 +358,7 @@ class Engine:
                         event=lot["event"],
                         kind=lot["kind"],
                         po_id=lot["po_id"],
+                        po_approved=bool(lot["row"].get("approved", False)) if lot["kind"] == "po" else None,
                         ref=lot["key"],
                         qty_effective=float(lot["qty"]),
                         needed=bool(is_needed),

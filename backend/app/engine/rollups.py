@@ -6,6 +6,8 @@ ROLLUP_METRICS = [
     "built_qty",
     "expected_qty",
     "planned_value",
+    "built_value",
+    "likely_to_build_value",
     "expected_value",
     "value_at_risk",
     "readiness",
@@ -15,9 +17,17 @@ ROLLUP_METRICS = [
 def rollup(df: pd.DataFrame, level: str) -> pd.DataFrame:
     work = df.assign(
         planned_value=df["planned_qty"] * df["price"],
+        built_value=df["built_qty"] * df["price"],
         expected_value=df["expected_qty"] * df["price"],
     )
-    sum_cols = ["planned_qty", "built_qty", "expected_qty", "planned_value", "expected_value"]
+    sum_cols = [
+        "planned_qty",
+        "built_qty",
+        "expected_qty",
+        "planned_value",
+        "built_value",
+        "expected_value",
+    ]
 
     if level == "month":
         totals = {c: work[c].sum() for c in sum_cols}
@@ -35,6 +45,7 @@ def rollup(df: pd.DataFrame, level: str) -> pd.DataFrame:
     else:
         raise ValueError(f"Unsupported rollup level: {level}")
 
+    out["likely_to_build_value"] = out["expected_value"] - out["built_value"]
     out["value_at_risk"] = out["planned_value"] - out["expected_value"]
     out["readiness"] = np.where(
         out["planned_value"] > 0,

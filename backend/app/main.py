@@ -147,6 +147,8 @@ def _serialize_rollup_row(row) -> dict:
         "built_qty": int(row["built_qty"]),
         "expected_qty": float(row["expected_qty"]),
         "planned_value": float(row["planned_value"]),
+        "built_value": float(row["built_value"]),
+        "likely_to_build_value": float(row["likely_to_build_value"]),
         "expected_value": float(row["expected_value"]),
         "value_at_risk": float(row["value_at_risk"]),
         "readiness": float(row["readiness"]),
@@ -431,6 +433,76 @@ def get_day(
     }
 
 
+@app.get("/api/meta")
+def get_meta():
+    pp = _DATA["production_plan"]
+    months_out = []
+    for m in sorted(pp["build_date"].dt.to_period("M").astype(str).unique()):
+        _, version, status = select_plan(pp, m)
+        months_out.append(
+            {
+                "month": m,
+                "version": str(version),
+                "status": str(status),
+                "plan_version": str(version),
+                "plan_status": str(status),
+            }
+        )
+    snaps = {d.strftime("%Y-%m-%d") for d in _DATA["inventory_snapshots"]["snapshot_date"].unique()}
+    snaps |= {"2026-11-01", "2026-12-01", "2026-12-15"}
+    people = [
+        {
+            "id": str(r.person_id),
+            "person_id": str(r.person_id),
+            "name": str(r.name),
+            "role": str(r.role),
+        }
+        for r in _DATA["people"].itertuples()
+    ]
+    return {
+        "months": months_out,
+        "as_of_options": sorted(snaps),
+        "default_as_of": "2026-12-15",
+        "default_month": "2026-12",
+        "people": people,
+    }
+
+
+FLAG_SEVERITY = {"Built": 0, "On track": 1, "At risk": 2, "Unlikely on the day": 3}
+
+
+@app.get("/api/orders")
+def list_orders(
+    as_of: str = Query(default="2026-12-15"),
+    month: str = Query(default="2026-12"),
+):
+    as_of = _validate_date_str(as_of, "as_of")
+    month = _validate_month(month)
+    eng, df, _ = _score_or_400(as_of, month)
+    flags = _get_day_flags(as_of, month)
+    cust = _customer_names()
+    so_table = _DATA["sales_orders"].set_index("so_id")
+    rows = []
+    for _, orow in rollup(df, "order").iterrows():
+        so_id = str(orow["so_id"])
+        lines = df[df["so_id"] == so_id]
+        worst = max((flags[l] for l in lines["plan_line_id"]), key=lambda f: FLAG_SEVERITY[f])
+        cid = str(so_table.loc[so_id, "customer_id"]) if so_id in so_table.index else ""
+        due = so_table.loc[so_id, "due_date"].strftime("%Y-%m-%d") if so_id in so_table.index else None
+        rows.append(
+            {
+                "so_id": so_id,
+                "customer_name": str(cust.get(cid, cid)),
+                "due_date": due,
+                **_serialize_rollup_row(orow),
+                "products": int(lines["fg_code"].nunique()),
+                "worst_day_flag": worst,
+            }
+        )
+    rows.sort(key=lambda r: -r["value_at_risk"])
+    return {"context": _build_context(eng, as_of, month), "orders": rows}
+
+
 @app.get("/api/orders/{so_id}")
 def get_order(
     so_id: str,
@@ -472,6 +544,8 @@ def get_order(
             "built_qty": 0,
             "expected_qty": 0.0,
             "planned_value": 0.0,
+            "built_value": 0.0,
+            "likely_to_build_value": 0.0,
             "expected_value": 0.0,
             "value_at_risk": 0.0,
             "readiness": 0.0,
@@ -628,6 +702,22 @@ def get_po(
         approved_at_str = "not approved"
         age_days = int((eng.t - prow["created_at"].normalize()).days)
 
+    v_pol_all = eng.pol[eng.pol["vendor_id"] == vid]
+    v_rc_all = eng.rc[eng.rc["vendor_id"] == vid]
+    med_prom_v = (
+        float((v_pol_all["promised_date"] - v_pol_all["created_at"].dt.normalize()).dt.days.median())
+        if not v_pol_all.empty
+        else None
+    )
+    v_fgrn = v_rc_all.groupby("po_line_id")["grn_date"].min()
+    v_deliv = v_pol_all[v_pol_all["po_line_id"].isin(v_fgrn.index)].copy()
+    if not v_deliv.empty:
+        v_deliv["fg"] = v_deliv["po_line_id"].map(v_fgrn)
+        v_bdt = v_deliv["approved_at"].where(v_deliv["approved"], v_deliv["created_at"]).dt.normalize()
+        med_act_v = float((v_deliv["fg"] - v_bdt).dt.days.median())
+    else:
+        med_act_v = None
+
     header = {
         "po_id": po_id,
         "so_id": str(prow["so_id"]),
@@ -637,6 +727,8 @@ def get_po(
             "name": str(vrow["name"]),
             "lane": str(vrow["lane"]),
             "country": str(vrow["country"]),
+            "median_promised_lead_days": med_prom_v,
+            "median_actual_lead_days": med_act_v,
         },
         "buyer_id": bid,
         "buyer_name": buyer_name,
@@ -868,6 +960,96 @@ def _valid_override_events(eng: Engine) -> set[str]:
     return valid_pos | valid_recs | valid_bals
 
 
+@app.get("/api/whatif-options")
+def get_whatif_options(
+    as_of: str = Query(default="2026-12-15"),
+    month: str = Query(default="2026-12"),
+):
+    as_of = _validate_date_str(as_of, "as_of")
+    month = _validate_month(month)
+    eng, _, _ = _score_or_400(as_of, month)
+    chase_gain_map = {r["event"]: r["value_gain"] for r in _get_chase_rows(as_of, month)}
+    prod_names = _product_names()
+    vendor_names = dict(zip(_DATA["vendors"]["vendor_id"], _DATA["vendors"]["name"]))
+
+    rec_sum = eng.rc.groupby("po_line_id")["qty"].sum()
+    rec_cnt = eng.rc.groupby("po_line_id")["qty"].size()
+
+    options: list[dict] = []
+
+    # 1. Receipts currently in QC
+    for r in eng.rc[eng.rc["checked_at"].isna()].itertuples():
+        ev = str(r.receipt_id)
+        vid = str(r.vendor_id)
+        rm = str(r.rm_code)
+        options.append(
+            {
+                "id": ev,
+                "kind": "qc",
+                "po_approved": None,
+                "po_id": str(r.po_id),
+                "so_id": str(r.so_id),
+                "vendor_id": vid,
+                "vendor_name": str(vendor_names.get(vid, vid)),
+                "parts": [{"code": rm, "name": str(prod_names.get(rm, rm))}],
+                "value_gain": float(chase_gain_map.get(ev, 0.0)),
+            }
+        )
+
+    # 2. Partially received PO line balances + open POs
+    po_open_parts: dict[str, list[str]] = defaultdict(list)
+    po_meta_rows: dict[str, object] = {}
+    for r in eng.pol.itertuples():
+        cnt = int(rec_cnt.get(r.po_line_id, 0))
+        got = int(rec_sum.get(r.po_line_id, 0))
+        if got >= int(r.qty):
+            continue
+        rm = str(r.rm_code)
+        vid = str(r.vendor_id)
+        if cnt > 0:
+            ev = f"{r.po_line_id}#bal"
+            options.append(
+                {
+                    "id": ev,
+                    "kind": "balance",
+                    "po_approved": bool(r.approved),
+                    "po_id": str(r.po_id),
+                    "so_id": str(r.so_id),
+                    "vendor_id": vid,
+                    "vendor_name": str(vendor_names.get(vid, vid)),
+                    "parts": [{"code": rm, "name": str(prod_names.get(rm, rm))}],
+                    "value_gain": float(chase_gain_map.get(ev, 0.0)),
+                }
+            )
+        else:
+            pid = str(r.po_id)
+            if rm not in po_open_parts[pid]:
+                po_open_parts[pid].append(rm)
+            po_meta_rows.setdefault(pid, r)
+
+    for pid, r in po_meta_rows.items():
+        vid = str(r.vendor_id)
+        parts_list = [
+            {"code": c, "name": str(prod_names.get(c, c))} for c in sorted(po_open_parts[pid])
+        ]
+        options.append(
+            {
+                "id": pid,
+                "kind": "po",
+                "po_approved": bool(r.approved),
+                "po_id": pid,
+                "so_id": str(r.so_id),
+                "vendor_id": vid,
+                "vendor_name": str(vendor_names.get(vid, vid)),
+                "parts": parts_list,
+                "value_gain": float(chase_gain_map.get(pid, 0.0)),
+            }
+        )
+
+    options.sort(key=lambda x: (-x["value_gain"], x["id"]))
+    return {"context": _build_context(eng, as_of, month), "supplies": options}
+
+
 @app.post("/api/whatif")
 def post_whatif(req: WhatIfRequest):
     as_of = _validate_date_str(req.as_of, "as_of")
@@ -911,21 +1093,31 @@ def post_whatif(req: WhatIfRequest):
     merged["val_delta"] = merged["after_val"] - merged["before_val"]
     merged["abs_delta"] = merged["val_delta"].abs()
 
+    prod_names = _product_names()
+    cust_names = _customer_names()
+    so_table = _DATA["sales_orders"].set_index("so_id")
     changed = merged[merged["abs_delta"] > 1e-6].sort_values("abs_delta", ascending=False).head(20)
-    changed_out = [
-        {
-            "plan_line_id": str(r.plan_line_id),
-            "build_date": r.build_date.strftime("%Y-%m-%d"),
-            "so_id": str(r.so_id),
-            "fg_code": str(r.fg_code),
-            "before": float(r.before_val),
-            "after": float(r.after_val),
-            "before_qty": float(r.expected_qty),
-            "after_qty": float(r.after_qty),
-            "value_delta": float(r.val_delta),
-        }
-        for r in changed.itertuples()
-    ]
+    changed_out = []
+    for r in changed.itertuples():
+        so_s = str(r.so_id)
+        fg_s = str(r.fg_code)
+        cid = str(so_table.loc[so_s, "customer_id"]) if so_s in so_table.index else ""
+        changed_out.append(
+            {
+                "plan_line_id": str(r.plan_line_id),
+                "build_date": r.build_date.strftime("%Y-%m-%d"),
+                "so_id": so_s,
+                "customer_name": str(cust_names.get(cid, cid)),
+                "fg_code": fg_s,
+                "fg_name": str(prod_names.get(fg_s, fg_s)),
+                "planned_qty": int(r.planned_qty),
+                "before": float(r.before_val),
+                "after": float(r.after_val),
+                "before_qty": float(r.expected_qty),
+                "after_qty": float(r.after_qty),
+                "value_delta": float(r.val_delta),
+            }
+        )
 
     return {
         "context": _build_context(base_eng, as_of, month),

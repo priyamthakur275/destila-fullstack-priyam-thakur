@@ -1,4 +1,5 @@
 from collections import defaultdict
+import math
 
 import pandas as pd
 
@@ -24,6 +25,10 @@ def compute_day_flags(df_month: pd.DataFrame, df_day: pd.DataFrame) -> dict[str,
         exp_d = float(day_exp.get(r.plan_line_id, r.expected_qty))
         flags[r.plan_line_id] = day_flag_label(float(r.planned_qty), float(r.built_qty), exp_d)
     return flags
+
+
+def _whole_pcs(val: float) -> int:
+    return int(math.ceil(val - 1e-6)) if val > 0 else 0
 
 
 def _fmt_units(val: float) -> str:
@@ -73,7 +78,7 @@ def product_parts(engine, df: pd.DataFrame, so_id: str, fg_code: str) -> list[di
             elif free_start >= need_total - 1e-9:
                 status = "In stores"
             else:
-                status = f"No PO for {_fmt_units(shortfall)} units"
+                status = f"No PO for {_whole_pcs(shortfall)} pcs"
             fallback_rows.append(
                 {
                     "rm_code": rm,
@@ -82,7 +87,8 @@ def product_parts(engine, df: pd.DataFrame, so_id: str, fg_code: str) -> list[di
                     "pooled": bool(is_pooled),
                     "need_total": need_total,
                     "free_at_start": free_start,
-                    "shortfall_units": float(shortfall),
+                    "shortfall_units": _whole_pcs(shortfall),
+                    "shortfall_exact": float(shortfall),
                     "status": status,
                     "lots": [],
                 }
@@ -127,7 +133,7 @@ def product_parts(engine, df: pd.DataFrame, so_id: str, fg_code: str) -> list[di
         elif free_at_start >= need_total - 1e-9:
             status = "In stores"
         elif shortfall > 0:
-            status = f"No PO for {_fmt_units(shortfall)} units"
+            status = f"No PO for {_whole_pcs(shortfall)} pcs"
         elif all((l["p"] is not None and l["p"] >= 0.9) for l in needed_lots):
             status = "On the way"
         else:
@@ -141,7 +147,8 @@ def product_parts(engine, df: pd.DataFrame, so_id: str, fg_code: str) -> list[di
                 "pooled": is_pooled,
                 "need_total": need_total,
                 "free_at_start": free_at_start,
-                "shortfall_units": shortfall,
+                "shortfall_units": _whole_pcs(shortfall),
+                "shortfall_exact": shortfall,
                 "status": status,
                 "lots": dedup_lots,
             }
@@ -200,6 +207,8 @@ def owner_for(engine, meta: dict) -> dict:
 
     if kind == "no_po":
         parts = list(meta.get("parts") or [])
+        if len(parts) >= 8:
+            return _person_by_role(people_df, "Planning head")
         if parts and len(engine.pol):
             sub = engine.pol[engine.pol["rm_code"].isin(parts)]
             if not sub.empty:
@@ -283,16 +292,20 @@ def action_text(
     vid = meta.get("vendor_id")
     vendor_str = str(vendor_names.get(str(vid), str(vid))) if vid and not pd.isna(vid) else "supplier"
     needed_str = needed_by or ""
+    needed_now = bool(
+        engine is not None and needed_by and pd.Timestamp(needed_by) <= engine.t
+    )
+    needed_tail = "needed now" if needed_now else f"needed by {needed_str}"
 
     if kind == "po":
         po_id = str(meta.get("po_id") or ev)
         if po_approved:
-            return f"Chase {vendor_str} for {po_id} ({parts_str}) \u2014 needed by {needed_str}"
-        return f"Approve {po_id} ({parts_str}) \u2014 needed by {needed_str}"
+            return f"Chase {vendor_str} for {po_id} ({parts_str}) \u2014 {needed_tail}"
+        return f"Approve {po_id} ({parts_str}) \u2014 {needed_tail}"
 
     if kind == "balance":
         po_line = ev.split("#", 1)[0]
-        return f"Chase balance on {po_line} from {vendor_str} \u2014 needed by {needed_str}"
+        return f"Chase balance on {po_line} from {vendor_str} \u2014 {needed_tail}"
 
     if kind == "qc":
         return f"Clear quality check on {ev}"
@@ -360,6 +373,7 @@ def enriched_chase_rows(engine, df: pd.DataFrame, month: str) -> list[dict]:
         act = action_text(meta, needed_by, latest_raise, engine=engine)
 
         po_id = None if (r.po_id is None or pd.isna(r.po_id)) else str(r.po_id)
+        po_approved = _is_po_approved(engine, po_id) if str(r.kind) == "po" else None
         vid = None if (r.vendor_id is None or pd.isna(r.vendor_id)) else str(r.vendor_id)
         vendor_obj = {"id": vid, "name": str(vendor_names.get(vid, vid))} if vid else None
 
@@ -368,6 +382,7 @@ def enriched_chase_rows(engine, df: pd.DataFrame, month: str) -> list[dict]:
                 "rank": idx,
                 "event": ev,
                 "kind": str(r.kind),
+                "po_approved": po_approved,
                 "action": act,
                 "owner": owner,
                 "value_gain": float(r.value_gain),
