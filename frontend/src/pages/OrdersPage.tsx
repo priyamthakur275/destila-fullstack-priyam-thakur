@@ -95,7 +95,9 @@ export function OrdersPage() {
                     >
                       {ord.so_id}
                     </Link>
-                    <span className="ml-2 text-sm text-slate-500">{ord.products} products</span>
+                    <span className="ml-2 text-sm text-slate-500">
+                      {ord.products} {ord.products === 1 ? "product" : "products"}
+                    </span>
                   </td>
                   <td className="py-3 pr-4 text-slate-700 whitespace-nowrap">
                     {formatShortDate(ord.due_date)}

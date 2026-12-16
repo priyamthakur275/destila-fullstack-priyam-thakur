@@ -205,6 +205,7 @@ export function MonthPage() {
                   name="Built so far"
                   stackId="day"
                   fill="#15803d"
+                  isAnimationActive={false}
                   className="cursor-pointer"
                 />
                 <Bar
@@ -212,6 +213,7 @@ export function MonthPage() {
                   name="Likely still to build"
                   stackId="day"
                   fill="#86efac"
+                  isAnimationActive={false}
                   className="cursor-pointer"
                 />
                 <Bar
@@ -219,6 +221,7 @@ export function MonthPage() {
                   name="At risk"
                   stackId="day"
                   fill="#b91c1c"
+                  isAnimationActive={false}
                   className="cursor-pointer"
                 />
               </BarChart>

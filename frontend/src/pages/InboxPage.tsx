@@ -390,7 +390,7 @@ export function InboxPage() {
                       tick={{ fill: "#0f172a", fontSize: 13 }}
                     />
                     <Tooltip formatter={(val) => formatFullRupees(Number(val))} />
-                    <Bar dataKey="value_at_risk" name="At risk" fill="#b91c1c" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="value_at_risk" name="At risk" fill="#b91c1c" radius={[0, 4, 4, 0]} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -442,6 +442,7 @@ export function InboxPage() {
                       name="Primary bottleneck at risk"
                       fill="#1d4ed8"
                       radius={[0, 4, 4, 0]}
+                      isAnimationActive={false}
                     />
                   </BarChart>
                 </ResponsiveContainer>

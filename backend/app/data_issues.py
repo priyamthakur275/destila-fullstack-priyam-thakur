@@ -115,23 +115,23 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
     return [
         {
             "id": "D1",
-            "title": "Inbox value_at_risk repeated on every part row",
+            "title": "Inbox value at risk repeated on every part row",
             "count": {"naive": naive_var, "deduplicated": dedup_var},
             "examples": d1_examples,
-            "rule": "Count value_at_risk once per (so_id, fg_code, build_date)",
+            "rule": "Count value at risk once per order, product, and build date",
             "where_shown": "Value Chain Inbox summary and row badges",
         },
         {
             "id": "D2",
-            "title": "Exact duplicate PO lines in purchase_order_lines",
+            "title": "Exact duplicate lines in purchase orders",
             "count": int(len(raw_dups)),
             "examples": raw_dups[:5],
-            "rule": "Deduplicate on po_line_id before any join",
+            "rule": "Deduplicate on PO line ID before any join",
             "where_shown": "Data loader and PO detail view",
         },
         {
             "id": "D3",
-            "title": "Exact duplicate build rows in production_actuals",
+            "title": "Exact duplicate build rows in production actuals",
             "count": int(len(act_dups)),
             "examples": d3_examples,
             "rule": "Keep all rows: real production batches confirmed by stock ledger",
@@ -139,7 +139,7 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
         },
         {
             "id": "D4",
-            "title": "Approved BOM parts missing from inventory_snapshots",
+            "title": "Approved BOM parts missing from stock snapshots",
             "count": {
                 "parts": int(len(untracked_approved)),
                 "inbox_rows": int(len(inb_d4)),
@@ -147,11 +147,11 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
             },
             "examples": untracked_approved,
             "rule": "Reconstruct stock from cumulative QC passed minus BOM consumption",
-            "where_shown": "Product parts breakdown and Inbox ledger mismatch badge",
+            "where_shown": "Product parts breakdown and Inbox stock mismatch badge",
         },
         {
             "id": "D5",
-            "title": "Missing snapshot on cutoff date",
+            "title": "Missing stock snapshot on cutoff date",
             "count": {
                 "backtest_date": "2026-11-01",
                 "backtest_has_snapshot": bool(nov1_has),
@@ -161,7 +161,7 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
                 "as_of_anchor": as_of_anchor,
             },
             "examples": [f"2026-11-01 -> {nov1_anchor}", f"{engine.t.strftime('%Y-%m-%d')} -> {as_of_anchor}"],
-            "rule": "Roll forward ledger from latest snapshot <= as_of without look-ahead",
+            "rule": "Roll forward ledger from latest snapshot up to cutoff without look-ahead",
             "where_shown": "Context header and Back-test screen",
         },
         {
@@ -174,10 +174,10 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
         },
         {
             "id": "D7",
-            "title": "Planned (so_id, fg_code) pair with no sales-order line",
+            "title": "Planned order product with no sales-order line",
             "count": int(len(missing_sol_pairs)),
             "examples": d7_examples,
-            "rule": "Impute FG median unit price and flag price_missing; flag order check in chase list",
+            "rule": "Use product median unit price, flag as estimated, and flag order check in chase list",
             "where_shown": "Order detail, Product detail, and Chase list",
         },
         {
@@ -188,7 +188,7 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
                 "grn_before_gate": int(len(grn_lt_gate)),
             },
             "examples": d8_examples,
-            "rule": "Use grn_date as the authoritative arrival date",
+            "rule": "Use GRN date as the authoritative arrival date",
             "where_shown": "PO receipts timeline and arrival rate model",
         },
         {
@@ -197,7 +197,7 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
             "count": int(len(no_qc)),
             "examples": d9_examples,
             "rule": "Treat as genuinely in quality check (IQC queue), weighted by vendor yield",
-            "where_shown": "Product supply lots, PO detail, and Chase list",
+            "where_shown": "Product supply, PO detail, and Chase list",
         },
         {
             "id": "D10",
@@ -209,7 +209,7 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
         },
         {
             "id": "D11",
-            "title": "Sales orders with due_date earlier than created_at",
+            "title": "Sales orders with due date earlier than creation date",
             "count": int(len(due_before)),
             "examples": d11_examples,
             "rule": "Flag anomaly on order header without altering plan readiness",
@@ -234,14 +234,14 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
             },
             "examples": [f"receipts: {rec_count} vs 2205", f"quality_checks: {qc_count} vs 2181"],
             "rule": "Report actual loaded row counts transparently",
-            "where_shown": "Health endpoint and Data issues panel",
+            "where_shown": "Health check and Data issues panel",
         },
         {
             "id": "D14",
-            "title": "PO line qty_received column reflects future state at historical cutoffs",
+            "title": "PO line received column reflects future state at historical cutoffs",
             "count": int(len(d14_diff)),
             "examples": d14_examples,
-            "rule": "Recompute received quantity strictly from receipts with grn_date < as_of",
+            "rule": "Recompute received quantity strictly from receipts before cutoff date",
             "where_shown": "PO detail and historical back-test",
         },
         {
@@ -249,7 +249,7 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
             "title": "Mixed billing currencies on purchase orders",
             "count": curr_dist,
             "examples": non_inr,
-            "rule": "Display currency for supplier context only; unit_price is already in INR",
+            "rule": "Display currency for supplier context only; unit prices are already in INR",
             "where_shown": "PO detail header",
         },
     ]

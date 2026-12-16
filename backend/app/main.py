@@ -174,13 +174,14 @@ async def lifespan(app: FastAPI):
         _DATA = load_db(get_engine())
     _clear_all_caches()
 
-    # Warm default views at startup: Dec at 15 Dec (both horizons), Jan at 15 Dec, Nov at 1 Nov
+    # Warm default views at startup: Dec at 15 Dec (both horizons), Jan at 15 Dec, Nov at 1 Nov, Dec half-month
     _run_engine("2026-12-15", "2026-12")
     _run_engine("2026-12-15", "2026-12", frozenset([("horizon", "build_date")]))
     _get_day_flags("2026-12-15", "2026-12")
     _get_chase_rows("2026-12-15", "2026-12")
     _run_engine("2026-12-15", "2027-01")
     _run_engine("2026-11-01", "2026-11")
+    _run_engine("2026-12-01", "2026-12", frozenset([("horizon_end", "2026-12-14"), ("plan_until", "2026-12-14")]))
     yield
     _clear_all_caches()
 

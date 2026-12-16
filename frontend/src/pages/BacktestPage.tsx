@@ -82,8 +82,8 @@ export function BacktestPage() {
                 <YAxis unit="%" domain={[0, 100]} tick={{ fill: "#334155", fontSize: 13 }} />
                 <Tooltip formatter={(val) => `${val}%`} />
                 <Legend />
-                <Bar dataKey="predicted" name="We said" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="actual" name="Actually built" fill="#15803d" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="predicted" name="We said" fill="#1d4ed8" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="actual" name="Actually built" fill="#15803d" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
