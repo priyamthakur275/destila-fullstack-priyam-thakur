@@ -1,36 +1,30 @@
-# Destila Plan Readiness Engine
+# Plan Readiness Score
 
-Plan Readiness Score service and analytical engine for monthly production planning, supplier delivery risk, stock ledger reconstruction, chase prioritization, and historical back-testing.
+Plan Readiness Score answers one operational question every morning: "can we build what we planned?" It scores monthly production plans from stores, incoming quality checks, and supplier delivery history as of any date, and ranks the actions that unlock the most plan value.
 
-## Data Setup
+## Run it
 
-The dataset is excluded from version control. Copy the dataset folders into `./data` before starting the stack:
-
-```text
-data/
-├── tables/   # 14 CSV tables (bom.csv, customers.csv, inventory_snapshots.csv, ...)
-└── bonus/    # value_chain_inbox.csv
-```
-
-## Running with Docker
-
-Optionally copy `.env.example` to `.env` (defaults work out of the box), then start Postgres and the API server:
+Place the pack's `data/` folder at the repository root so it contains `./data/tables/` (14 CSV files) and `./data/bonus/value_chain_inbox.csv`.
 
 ```bash
-docker compose up -d --build
+cp .env.example .env && docker compose up --build
 ```
 
-On startup, the `api` container seeds all 15 CSVs into Postgres (`raw_<stem>` tables) and starts FastAPI on port `8000`.
+Then open http://localhost:8080. Expected first screen: **December**, as of **Tue 15 Dec**, **43%** likely, **Rs 13.4 Cr** at risk.
 
-### Endpoints
-
-- `GET http://localhost:8000/api/health` — Database health and loaded table row counts.
-- `GET http://localhost:8000/api/score?as_of=2026-12-15&month=2026-12` — Monthly plan readiness summary, expected value, value at risk, and plan version/status (`final` or `draft`).
-
-## Running Tests
-
-Inside the running container (includes database parity check):
+## Run tests
 
 ```bash
 docker compose exec api pytest -q
+cd frontend && npx vitest run
+cd frontend && npx playwright test
 ```
+
+## Folder map
+
+- `backend/app/engine` — Stock ledger reconstruction, arrival-rate models, monthly scoring, rollups, chase ranking, explanations, and back-testing.
+- `backend/tests` — Golden parity, no-look-ahead, ledger, back-test, what-if, API, and database tests.
+- `frontend/src` — React + TypeScript web interface, Indian currency/date formatters, and screen tests.
+- `tools/engine_ref.py` — Reference engine implementation used to generate golden test outputs.
+
+data/ is not in this repo and must never be published.
