@@ -590,4 +590,69 @@ describe("no internal label leak on any route", () => {
       screen.getByText(/Same engine, nothing refitted\. The month total stays within about 7 points/),
     ).toBeTruthy();
   });
+
+  it("month page shows back-test accuracy line when cutoffs load and renders nothing on failure", async () => {
+    const qcOk = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={qcOk}>
+        <MemoryRouter initialEntries={["/?month=2027-01&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          (_, el) =>
+            el?.tagName === "P" &&
+            /In 2 back-tests this score was within 2\.5 points of what was really built \(typically 2\.1\)\. Same month, so these are checkpoints, not independent proofs\./.test(
+              el.textContent ?? "",
+            ),
+        ),
+      ).toBeTruthy();
+    });
+    const link = screen.getByRole("link", { name: "back-tests" });
+    expect(link.getAttribute("href")).toBe("/backtest?month=2027-01&as_of=2026-12-15");
+
+    cleanup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.startsWith("/api/backtest/cutoffs")) {
+          return new Response(JSON.stringify({ detail: "boom" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify(mockPayload(url)), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    const qcFail = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={qcFail}>
+        <MemoryRouter initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("43%")).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(document.querySelector('[aria-hidden="true"].animate-pulse')).toBeNull();
+    });
+    expect(screen.queryByText(/back-tests this score was within/)).toBeNull();
+    expect(screen.queryByText("Could not load data")).toBeNull();
+  });
 });

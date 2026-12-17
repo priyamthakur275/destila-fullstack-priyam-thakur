@@ -9,6 +9,7 @@ import {
   formatPieces,
   formatShare,
   formatShortDate,
+  summarizeCutoffGaps,
 } from "./format";
 
 describe("money formatting", () => {
@@ -74,5 +75,34 @@ describe("largest-remainder allocation", () => {
     const allocated = allocatePartsToTotal(stages, total);
     const sumTenths = allocated.reduce((acc, v) => acc + Math.round(v / 1_000_000), 0);
     expect(sumTenths).toBe(Math.round(total / 1_000_000));
+  });
+});
+
+describe("backtest cutoff gap summary", () => {
+  it("computes N, maxAbs, and typical from 7 normal rows with mixed signs", () => {
+    const res = summarizeCutoffGaps([
+      { gap_pts: -1.8156 },
+      { gap_pts: -4.9388 },
+      { gap_pts: -6.4485 },
+      { gap_pts: -4.4894 },
+      { gap_pts: 1.9899 },
+      { gap_pts: 2.7477 },
+      { gap_pts: 2.4687 },
+    ]);
+    expect(res).toEqual({ count: 7, maxAbs: "6.4", typical: "3.6" });
+  });
+
+  it("handles a single negative or positive row and empty lists", () => {
+    expect(summarizeCutoffGaps([{ gap_pts: -3.24 }])).toEqual({
+      count: 1,
+      maxAbs: "3.2",
+      typical: "3.2",
+    });
+    expect(summarizeCutoffGaps([{ gap_pts: -4 }, { gap_pts: 2 }])).toEqual({
+      count: 2,
+      maxAbs: "4.0",
+      typical: "3.0",
+    });
+    expect(summarizeCutoffGaps([])).toBeNull();
   });
 });

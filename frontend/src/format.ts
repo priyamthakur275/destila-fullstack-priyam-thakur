@@ -225,3 +225,23 @@ export function formatSupplyType(kind: string, poApproved?: boolean | null): str
   if (kind === "bom_pending") return "Design not approved";
   return kind;
 }
+
+export interface CutoffGapSummary {
+  count: number;
+  maxAbs: string;
+  typical: string;
+}
+
+export function summarizeCutoffGaps(rows: { gap_pts: number }[]): CutoffGapSummary | null {
+  const absGaps = rows
+    .map((r) => Math.abs(r.gap_pts))
+    .filter((v) => Number.isFinite(v));
+  if (absGaps.length === 0) return null;
+  const maxVal = Math.max(...absGaps);
+  const meanVal = absGaps.reduce((acc, v) => acc + v, 0) / absGaps.length;
+  return {
+    count: absGaps.length,
+    maxAbs: maxVal.toFixed(1),
+    typical: meanVal.toFixed(1),
+  };
+}

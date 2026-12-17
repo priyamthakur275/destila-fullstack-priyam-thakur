@@ -52,6 +52,7 @@ flowchart LR
 - **Why promised dates are ignored:** Historical supplier promised dates consistently understate delivery times, so arrival probabilities use observed lane delivery hazards, shrunk vendor speed factors, and approval-wait hazards strictly before the cutoff date.
 - **Month-end deadline:** Monthly readiness checks whether parts arrive and clear quality inspection with buffer before month-end, while individual daily build dates drive the day-level schedule flags.
 - **What the chase list and what-if do:** The chase list ranks open blockers by rupees unlocked if fixed individually, and what-if re-runs the full engine with hypothetical delivery dates to show the net readiness change.
+- **Back-test accuracy on the Month screen:** The Month screen shows how far the score was off in back-tests, computed from the Back-test screen's cut-off table.
 
 ## Design decisions
 

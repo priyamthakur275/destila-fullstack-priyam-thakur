@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Bar,
   BarChart,
@@ -24,6 +24,7 @@ import {
   formatShare,
   formatShortDate,
   formatSignedMoney,
+  summarizeCutoffGaps,
 } from "../format";
 
 const REASON_LABELS: Record<string, string> = {
@@ -31,6 +32,37 @@ const REASON_LABELS: Record<string, string> = {
   "No PO yet": "No PO yet",
   "BOM not approved": "Design not approved",
 };
+
+function MonthBacktestNote({ backtestHref }: { backtestHref: string }) {
+  const cutoffsQuery = useQuery({
+    queryKey: ["backtest-cutoffs"],
+    queryFn: () => api.backtestCutoffs(),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+
+  const summary = cutoffsQuery.data ? summarizeCutoffGaps(cutoffsQuery.data.rows) : null;
+
+  return (
+    <div className="mt-1 min-h-[38px] flex items-start text-sm leading-[19px] text-slate-600">
+      {cutoffsQuery.isPending ? (
+        <div className="w-full space-y-1.5 py-0.5" aria-hidden="true">
+          <div className="h-3.5 w-11/12 rounded bg-slate-100 animate-pulse" />
+          <div className="h-3.5 w-2/3 rounded bg-slate-100 animate-pulse" />
+        </div>
+      ) : summary ? (
+        <p className="m-0">
+          In {summary.count}{" "}
+          <Link to={backtestHref} className="text-blue-700 underline hover:text-blue-800">
+            back-tests
+          </Link>{" "}
+          this score was within {summary.maxAbs} points of what was really built (typically{" "}
+          {summary.typical}). Same month, so these are checkpoints, not independent proofs.
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function MonthPage() {
   const { asOf, month, buildHref } = useScope();
@@ -94,22 +126,23 @@ export function MonthPage() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <Card className="lg:col-span-6 p-5 flex flex-col justify-center">
-          <div className="text-sm font-semibold uppercase tracking-wide text-slate-600 mb-1">
+        <Card className="lg:col-span-6 py-2.5 px-5 flex flex-col justify-center">
+          <div className="text-sm font-semibold uppercase tracking-wide text-slate-600 mb-0.5">
             Plan readiness
           </div>
           <h1 className="text-[96px] leading-none font-bold tracking-tight text-slate-900 tabular-nums m-0">
             {formatShare(data.readiness)}
           </h1>
-          <p className="mt-2.5 text-lg text-slate-800">
+          <p className="mt-1 text-lg leading-snug text-slate-800">
             of {formatMonthFull(month)}&apos;s plan value is likely to be built by{" "}
             {formatMonthEndDate(month)}
           </p>
-          <p className="mt-1 text-base text-slate-700">
+          <p className="mt-0.5 text-base leading-snug text-slate-700">
             <MoneyText value={data.expected_value} className="font-semibold text-slate-900" /> likely ·{" "}
             <MoneyText value={data.value_at_risk} className="font-semibold text-[#b91c1c]" /> at risk · As of{" "}
             {formatShortDate(data.context.as_of)}
           </p>
+          <MonthBacktestNote backtestHref={buildHref("/backtest")} />
         </Card>
 
         <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
