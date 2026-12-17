@@ -91,7 +91,12 @@ export function DataIssuesPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {sorted.length === 0 ? (
+        <Card>
+          <p className="text-slate-600">No data issues reported.</p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {sorted.map((issue) => {
           const metric = formatIssueMetric(issue);
           const changesMoney = MONEY_IMPACT_ORDER.includes(issue.id);
@@ -126,7 +131,8 @@ export function DataIssuesPage() {
             </Card>
           );
         })}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

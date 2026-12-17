@@ -119,6 +119,7 @@ def _clear_all_caches() -> None:
     _get_chase_rows.cache_clear()
     _get_inbox.cache_clear()
     _get_data_issues.cache_clear()
+    _get_backtest_cutoffs.cache_clear()
 
 
 def _build_context(eng: Engine, as_of: str, month: str) -> dict:
@@ -1240,6 +1241,62 @@ def get_backtest(
         "calibration": calibration,
         "pairs": pairs_out,
     }
+
+
+@lru_cache(maxsize=2)
+def _get_backtest_cutoffs() -> list[dict]:
+    specs: list[tuple[str, str, str, dict[str, object] | None, bool]] = [
+        ("2026-11-01", "2026-11", "1-30 Nov", None, False),
+        ("2026-11-08", "2026-11", "1-30 Nov", None, False),
+        ("2026-11-15", "2026-11", "1-30 Nov", None, False),
+        ("2026-11-22", "2026-11", "1-30 Nov", None, False),
+        ("2026-12-01", "2026-12", "1-14 Dec", {"horizon_end": "2026-12-14", "plan_until": "2026-12-14"}, False),
+        ("2026-12-08", "2026-12", "1-14 Dec", {"horizon_end": "2026-12-14", "plan_until": "2026-12-14"}, False),
+        ("2026-12-08", "2026-12", "8-14 Dec only", {"horizon_end": "2026-12-14", "plan_until": "2026-12-14"}, True),
+    ]
+
+    dec_from = pd.Timestamp("2026-12-08")
+    rows: list[dict] = []
+    for as_of, month, window, params, filter_dec8 in specs:
+        src = _DATA
+        if filter_dec8:
+            src = dict(_DATA)
+            pp = _DATA["production_plan"]
+            src["production_plan"] = pp[
+                (pp["build_date"].dt.to_period("M").astype(str) != "2026-12")
+                | (pp["build_date"] >= dec_from)
+            ].copy()
+            act = _DATA["production_actuals"]
+            src["production_actuals"] = act[
+                (act["build_date"].dt.to_period("M").astype(str) != "2026-12")
+                | (act["build_date"] >= dec_from)
+            ].copy()
+
+        _, _, g, s = backtest(src, as_of, month, params=params)
+        pred_c = float(s["pred_qty"]) * 100.0
+        built_c = float(s["act_qty"]) * 100.0
+        pred_v = float(s["pred_val"]) * 100.0
+        built_v = float(s["act_val"]) * 100.0
+        avg_miss = float(s["mae_pair"]) * 100.0
+        rows.append(
+            {
+                "cutoff": as_of,
+                "window": window,
+                "pred_count_pct": pred_c,
+                "built_count_pct": built_c,
+                "pred_value_pct": pred_v,
+                "built_value_pct": built_v,
+                "avg_miss_pts": avg_miss,
+                "pairs": len(g),
+                "gap_pts": pred_c - built_c,
+            }
+        )
+    return rows
+
+
+@app.get("/api/backtest/cutoffs")
+def get_backtest_cutoffs():
+    return {"rows": _get_backtest_cutoffs()}
 
 
 @app.get("/api/data-issues")

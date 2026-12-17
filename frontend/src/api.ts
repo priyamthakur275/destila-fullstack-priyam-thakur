@@ -1,4 +1,5 @@
 import type {
+  BacktestCutoffsResponse,
   BacktestResponse,
   ChaseResponse,
   DataIssuesResponse,
@@ -71,6 +72,7 @@ export const api = {
     fetchJson<BacktestResponse>(
       `/api/backtest${qs({ as_of: asOf, month, ...extra })}`,
     ),
+  backtestCutoffs: () => fetchJson<BacktestCutoffsResponse>("/api/backtest/cutoffs"),
   dataIssues: (asOf: string, month: string) =>
     fetchJson<DataIssuesResponse>(`/api/data-issues${qs({ as_of: asOf, month })}`),
   inbox: (asOf: string, month: string) =>

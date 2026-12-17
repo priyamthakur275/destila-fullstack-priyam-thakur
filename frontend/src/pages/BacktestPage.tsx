@@ -36,6 +36,11 @@ export function BacktestPage() {
       }),
   });
 
+  const cutoffsQuery = useQuery({
+    queryKey: ["backtest-cutoffs"],
+    queryFn: () => api.backtestCutoffs(),
+  });
+
   if (novQuery.isLoading || decQuery.isLoading) return <CalculatingSkeleton />;
   if (novQuery.error) return <ErrorBanner message={(novQuery.error as Error).message} />;
   if (decQuery.error) return <ErrorBanner message={(decQuery.error as Error).message} />;
@@ -168,7 +173,11 @@ export function BacktestPage() {
           </button>
         }
       >
-        {showAllProducts ? (
+        {nov.pairs.length === 0 ? (
+          <p className="text-base text-slate-600">
+            No historical products available for this check.
+          </p>
+        ) : showAllProducts ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -223,6 +232,76 @@ export function BacktestPage() {
           <p className="text-base text-slate-600">
             Click &ldquo;Show all {nov.pairs.length} order products&rdquo; to inspect every November order line item.
           </p>
+        )}
+      </Card>
+
+      <Card title="More cut-off dates">
+        {cutoffsQuery.isLoading ? (
+          <p className="text-base text-slate-600">Calculating additional cut-off checkpoints…</p>
+        ) : cutoffsQuery.error ? (
+          <p className="text-base text-[#b91c1c]">
+            Could not load extra cut-off checkpoints right now.
+          </p>
+        ) : cutoffsQuery.data && cutoffsQuery.data.rows.length > 0 ? (
+          <div className="space-y-4">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[15px]">
+                <thead>
+                  <tr className="border-b border-slate-200 text-sm text-slate-600">
+                    <th scope="col" className="py-2.5 pr-4 font-semibold">Cut-off</th>
+                    <th scope="col" className="py-2.5 pr-4 font-semibold">Window</th>
+                    <th scope="col" className="py-2.5 pr-4 font-semibold text-right">Predicted (count)</th>
+                    <th scope="col" className="py-2.5 pr-4 font-semibold text-right">Built (count)</th>
+                    <th scope="col" className="py-2.5 pr-4 font-semibold text-right">Predicted (value)</th>
+                    <th scope="col" className="py-2.5 pr-4 font-semibold text-right">Built (value)</th>
+                    <th scope="col" className="py-2.5 pr-4 font-semibold text-right">Average miss per pair</th>
+                    <th scope="col" className="py-2.5 pr-4 font-semibold text-right">Pairs</th>
+                    <th scope="col" className="py-2 font-semibold text-right">Gap</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cutoffsQuery.data.rows.map((row) => {
+                    const gapStr = `${row.gap_pts >= 0 ? "+" : ""}${row.gap_pts.toFixed(1)} pts`;
+                    return (
+                      <tr key={`${row.cutoff}-${row.window}`} className="border-b border-slate-100">
+                        <td className="py-2.5 pr-4 font-medium text-slate-900 whitespace-nowrap">
+                          {row.cutoff}
+                        </td>
+                        <td className="py-2.5 pr-4 text-slate-700 whitespace-nowrap">{row.window}</td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          {row.pred_count_pct.toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          {row.built_count_pct.toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          {row.pred_value_pct.toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          {row.built_value_pct.toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          ±{row.avg_miss_pts.toFixed(2)} pts
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">{row.pairs}</td>
+                        <td className="py-2.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                          {gapStr}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-base text-slate-700">
+              Same engine, nothing refitted. The month total stays within about 7 points at every
+              cut-off. November is low, December is a little high. These are more checkpoints in the
+              same month, not more months. The average miss per pair shrinks near month end partly
+              because more of the plan is already built.
+            </p>
+          </div>
+        ) : (
+          <p className="text-base text-slate-600">No extra cut-off checkpoints available.</p>
         )}
       </Card>
     </div>

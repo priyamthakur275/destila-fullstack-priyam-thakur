@@ -359,6 +359,22 @@ export interface BacktestResponse {
   }[];
 }
 
+export interface BacktestCutoffRow {
+  cutoff: string;
+  window: string;
+  pred_count_pct: number;
+  built_count_pct: number;
+  pred_value_pct: number;
+  built_value_pct: number;
+  avg_miss_pts: number;
+  pairs: number;
+  gap_pts: number;
+}
+
+export interface BacktestCutoffsResponse {
+  rows: BacktestCutoffRow[];
+}
+
 export interface DataIssueItem {
   id: string;
   title: string;

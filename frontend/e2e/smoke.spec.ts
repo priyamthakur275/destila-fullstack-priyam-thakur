@@ -110,4 +110,37 @@ test("M3B checks: Month fits 1080p, What-if empty & Try it, Inbox, 1366 fit, and
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
   expect(hasOverflow).toBe(false);
+
+  // 7. Verify CSV downloads on Chase list and Inbox My list
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/chase?month=2026-12&as_of=2026-12-15");
+  await expect(page.locator("table tbody tr").first()).toContainText("Approve PO-4785");
+  const chaseRowCount = await page.locator("table tbody tr").count();
+  const [chaseDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download CSV" }).click(),
+  ]);
+  expect(chaseDownload.suggestedFilename()).toBe("chase_list_2026-12-15.csv");
+  const chaseStream = await chaseDownload.createReadStream();
+  const chaseChunks: Buffer[] = [];
+  for await (const chunk of chaseStream) chaseChunks.push(Buffer.from(chunk));
+  const chaseCsvLines = Buffer.concat(chaseChunks).toString("utf8").trim().split(/\r?\n/);
+  expect(chaseCsvLines.length).toBe(chaseRowCount + 1);
+
+  await page.goto("/inbox?mode=mylist&owner=Rohan+Mehta&month=2026-12&as_of=2026-12-15");
+  const allStagesBtn = page.getByRole("button", { name: /^All stages \(\d+\)$/ });
+  await expect(allStagesBtn).toBeVisible();
+  const allStagesLabel = await allStagesBtn.innerText();
+  const expectedInboxRows = Number(allStagesLabel.match(/\((\d+)\)/)?.[1] ?? "0");
+  expect(expectedInboxRows).toBeGreaterThan(0);
+  const [inboxDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download CSV" }).click(),
+  ]);
+  expect(inboxDownload.suggestedFilename()).toBe("inbox_Rohan_Mehta_2026-12-15.csv");
+  const inboxStream = await inboxDownload.createReadStream();
+  const inboxChunks: Buffer[] = [];
+  for await (const chunk of inboxStream) inboxChunks.push(Buffer.from(chunk));
+  const inboxCsvLines = Buffer.concat(inboxChunks).toString("utf8").trim().split(/\r?\n/);
+  expect(inboxCsvLines.length).toBe(expectedInboxRows + 1);
 });

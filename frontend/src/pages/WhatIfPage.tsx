@@ -157,7 +157,14 @@ export function WhatIfPage() {
       </div>
 
       <Card title="Choose a supply change">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+        {optionsQuery.error ? (
+          <ErrorBanner message={(optionsQuery.error as Error).message} />
+        ) : !optionsQuery.isLoading && supplies.length === 0 ? (
+          <p className="text-base text-slate-600">
+            No open supply lots available for simulation.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
           <label className="lg:col-span-4 block">
             <span className="block text-sm font-medium text-slate-700 mb-1">
               Search PO, supplier or part
@@ -204,15 +211,16 @@ export function WhatIfPage() {
           </label>
 
           <div className="lg:col-span-1">
-            <button
-              type="button"
-              onClick={addOverride}
-              className="w-full rounded-lg bg-blue-700 px-4 py-2 text-base font-semibold text-white hover:bg-blue-800 cursor-pointer"
-            >
-              Add
-            </button>
+              <button
+                type="button"
+                onClick={addOverride}
+                className="w-full rounded-lg bg-blue-700 px-4 py-2 text-base font-semibold text-white hover:bg-blue-800 cursor-pointer"
+              >
+                Add
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {Object.keys(overrides).length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">

@@ -98,9 +98,9 @@ export function MonthPage() {
           <div className="text-sm font-semibold uppercase tracking-wide text-slate-600 mb-1">
             Plan readiness
           </div>
-          <div className="text-[96px] leading-none font-bold tracking-tight text-slate-900 tabular-nums">
+          <h1 className="text-[96px] leading-none font-bold tracking-tight text-slate-900 tabular-nums m-0">
             {formatShare(data.readiness)}
-          </div>
+          </h1>
           <p className="mt-2.5 text-lg text-slate-800">
             of {formatMonthFull(month)}&apos;s plan value is likely to be built by{" "}
             {formatMonthEndDate(month)}
@@ -183,71 +183,77 @@ export function MonthPage() {
           subtitle="Click any day bar to inspect its orders"
           className="lg:col-span-7 p-5"
         >
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={chartData}
-                margin={{ top: 6, right: 8, left: 4, bottom: 0 }}
-                onClick={(state) => {
-                  const payload = state?.activePayload?.[0]?.payload as { build_date?: string } | undefined;
-                  if (payload?.build_date) {
-                    navigate(buildHref(`/day/${payload.build_date}`));
-                  }
-                }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: "#334155", fontSize: 14 }} interval={2} />
-                <YAxis
-                  ticks={yTicks}
-                  tickFormatter={(v: number) => formatLakhsAxis(v)}
-                  tick={{ fill: "#334155", fontSize: 14 }}
-                  width={76}
-                />
-                <Tooltip
-                  formatter={(value, name) => [formatFullRupees(Number(value)), String(name)]}
-                  labelFormatter={(label, items) => {
-                    const row = items?.[0]?.payload as { build_date?: string } | undefined;
-                    return row?.build_date ? formatShortDate(row.build_date) : String(label);
-                  }}
-                />
-                <Bar
-                  dataKey="built_value"
-                  name="Built so far"
-                  stackId="day"
-                  fill="#15803d"
-                  isAnimationActive={false}
-                  className="cursor-pointer"
-                />
-                <Bar
-                  dataKey="likely_to_build_value"
-                  name="Likely still to build"
-                  stackId="day"
-                  fill="#86efac"
-                  isAnimationActive={false}
-                  className="cursor-pointer"
-                />
-                <Bar
-                  dataKey="value_at_risk"
-                  name="At risk"
-                  stackId="day"
-                  fill="#b91c1c"
-                  isAnimationActive={false}
-                  className="cursor-pointer"
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-5 text-sm text-slate-700">
-            <span className="inline-flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm bg-[#15803d]" /> Built so far
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm bg-[#86efac]" /> Likely still to build
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm bg-[#b91c1c]" /> At risk
-            </span>
-          </div>
+          {chartData.length === 0 ? (
+            <p className="text-slate-600">No planned build days in this month.</p>
+          ) : (
+            <>
+              <div className="h-52 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={chartData}
+                    margin={{ top: 6, right: 8, left: 4, bottom: 0 }}
+                    onClick={(state) => {
+                      const payload = state?.activePayload?.[0]?.payload as { build_date?: string } | undefined;
+                      if (payload?.build_date) {
+                        navigate(buildHref(`/day/${payload.build_date}`));
+                      }
+                    }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fill: "#334155", fontSize: 14 }} interval={2} />
+                    <YAxis
+                      ticks={yTicks}
+                      tickFormatter={(v: number) => formatLakhsAxis(v)}
+                      tick={{ fill: "#334155", fontSize: 14 }}
+                      width={76}
+                    />
+                    <Tooltip
+                      formatter={(value, name) => [formatFullRupees(Number(value)), String(name)]}
+                      labelFormatter={(label, items) => {
+                        const row = items?.[0]?.payload as { build_date?: string } | undefined;
+                        return row?.build_date ? formatShortDate(row.build_date) : String(label);
+                      }}
+                    />
+                    <Bar
+                      dataKey="built_value"
+                      name="Built so far"
+                      stackId="day"
+                      fill="#15803d"
+                      isAnimationActive={false}
+                      className="cursor-pointer"
+                    />
+                    <Bar
+                      dataKey="likely_to_build_value"
+                      name="Likely still to build"
+                      stackId="day"
+                      fill="#86efac"
+                      isAnimationActive={false}
+                      className="cursor-pointer"
+                    />
+                    <Bar
+                      dataKey="value_at_risk"
+                      name="At risk"
+                      stackId="day"
+                      fill="#b91c1c"
+                      isAnimationActive={false}
+                      className="cursor-pointer"
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-5 text-sm text-slate-700">
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-sm bg-[#15803d]" /> Built so far
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-sm bg-[#86efac]" /> Likely still to build
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-sm bg-[#b91c1c]" /> At risk
+                </span>
+              </div>
+            </>
+          )}
         </Card>
       </div>
 

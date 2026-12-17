@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { buildChaseCsv, downloadCsv } from "../csv";
 import { useScope } from "../scope";
 import {
   Breadcrumbs,
@@ -131,6 +132,15 @@ export function ChasePage() {
             placeholder="Search PO, part, order, supplier…"
             className="w-72 rounded-lg border border-slate-300 px-3.5 py-2 text-base focus:outline-none focus:ring-2 focus:ring-blue-700"
           />
+
+          <button
+            type="button"
+            onClick={() => downloadCsv(`chase_list_${asOf}.csv`, buildChaseCsv(filtered))}
+            disabled={filtered.length === 0}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-base font-medium text-slate-800 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+          >
+            Download CSV
+          </button>
         </div>
       </div>
 

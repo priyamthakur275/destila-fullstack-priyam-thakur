@@ -357,6 +357,34 @@ function mockPayload(url: string): unknown {
       changed_lines: [],
     };
   }
+  if (url.startsWith("/api/backtest/cutoffs")) {
+    return {
+      rows: [
+        {
+          cutoff: "2026-11-01",
+          window: "1-30 Nov",
+          pred_count_pct: 52.18,
+          built_count_pct: 53.99,
+          pred_value_pct: 48.66,
+          built_value_pct: 51.28,
+          avg_miss_pts: 26.94,
+          pairs: 57,
+          gap_pts: -1.81,
+        },
+        {
+          cutoff: "2026-12-08",
+          window: "8-14 Dec only",
+          pred_count_pct: 26.47,
+          built_count_pct: 24.0,
+          pred_value_pct: 28.5,
+          built_value_pct: 25.82,
+          avg_miss_pts: 8.92,
+          pairs: 21,
+          gap_pts: 2.47,
+        },
+      ],
+    };
+  }
   if (url.startsWith("/api/backtest")) {
     return {
       context: CTX,
@@ -537,5 +565,29 @@ describe("no internal label leak on any route", () => {
       screen.getByText((_, el) => el?.tagName === "DIV" && el?.textContent === "Out of ₹10.0 Cr likely total"),
     ).toBeTruthy();
     expect(screen.queryByText(/planned/)).toBeNull();
+  });
+
+  it("backtest page renders More cut-off dates table and note", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/backtest?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("More cut-off dates")).toBeTruthy();
+      expect(screen.getByText("8-14 Dec only")).toBeTruthy();
+    });
+    expect(screen.getByText("52.18%")).toBeTruthy();
+    expect(screen.getByText("-1.8 pts")).toBeTruthy();
+    expect(screen.getByText("+2.5 pts")).toBeTruthy();
+    expect(
+      screen.getByText(/Same engine, nothing refitted\. The month total stays within about 7 points/),
+    ).toBeTruthy();
   });
 });

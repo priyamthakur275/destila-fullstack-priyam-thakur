@@ -87,21 +87,23 @@ export function DayPage() {
             return (
               <div key={ord.so_id} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => toggle(ord.so_id)}
-                    className="flex items-center gap-3 text-left font-semibold text-slate-900 cursor-pointer"
-                  >
-                    <span className="inline-block w-5 text-slate-500">{isOpen ? "▾" : "▸"}</span>
-                    <span>{ord.customer_name}</span>
+                  <div className="flex items-center gap-3 font-semibold text-slate-900">
+                    <button
+                      type="button"
+                      onClick={() => toggle(ord.so_id)}
+                      aria-expanded={isOpen}
+                      className="flex items-center gap-3 text-left font-semibold text-slate-900 cursor-pointer"
+                    >
+                      <span className="inline-block w-5 text-slate-500">{isOpen ? "▾" : "▸"}</span>
+                      <span>{ord.customer_name}</span>
+                    </button>
                     <Link
                       to={buildHref(`/orders/${ord.so_id}`)}
-                      onClick={(e) => e.stopPropagation()}
                       className="text-blue-700 hover:underline font-semibold"
                     >
                       {ord.so_id}
                     </Link>
-                  </button>
+                  </div>
 
                   <div className="flex flex-wrap items-center gap-6 text-base">
                     <span className="text-slate-700 tabular-nums">

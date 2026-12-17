@@ -27,6 +27,32 @@ cd frontend && npx playwright test
 - `frontend/src` — React + TypeScript web interface, Indian currency/date formatters, and screen tests.
 - `tools/engine_ref.py` — Reference engine implementation used to generate golden test outputs.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  B["Browser (1920x1080 / 1366x768)"] --> N["nginx :8080"]
+  N -->|"/api/*"| F["FastAPI :8000"]
+  F --> PG["Postgres 16"]
+  subgraph API ["FastAPI Engine Modules"]
+    direction TB
+    L["loader & ledger"] --> R["rates (hazards & yield)"]
+    R --> S["score & rollups"]
+    S --> C["chase & explain"]
+    S --> BT["backtest"]
+  end
+  F --- API
+```
+
+## How to read the score in one page
+
+- **What the score is:** Plan readiness is the share of planned monthly output value expected to be buildable by month-end, where already-built units count in full and remaining units are weighted by material arrival odds.
+- **How a line is split into units:** Each planned line walks the ordered supply queue per BOM part and splits into unit slices sharing the same required prefix of deliveries, so partial stores or partial receipts earn proportional credit.
+- **One PO is one event:** Parts sharing the same purchase order are tied to one supplier delivery event so delays block dependent parts together instead of multiplying independent probabilities.
+- **Why promised dates are ignored:** Historical supplier promised dates consistently understate delivery times, so arrival probabilities use observed lane delivery hazards, shrunk vendor speed factors, and approval-wait hazards strictly before the cutoff date.
+- **Month-end deadline:** Monthly readiness checks whether parts arrive and clear quality inspection with buffer before month-end, while individual daily build dates drive the day-level schedule flags.
+- **What the chase list and what-if do:** The chase list ranks open blockers by rupees unlocked if fixed individually, and what-if re-runs the full engine with hypothetical delivery dates to show the net readiness change.
+
 ## Design decisions
 
 - **What the score means:** Readiness is the fraction of planned monthly output value expected to be buildable by month-end (100% credit for units already built, full credit for units covered by stores, hazard-weighted probability for units waiting on supply, and fitted partial credit when no PO exists yet).

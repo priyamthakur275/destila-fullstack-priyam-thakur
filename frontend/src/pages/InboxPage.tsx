@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../api";
+import { buildInboxCsv, downloadCsv } from "../csv";
 import { useScope } from "../scope";
 import {
   Breadcrumbs,
@@ -334,7 +335,22 @@ export function InboxPage() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
+        <div className="flex flex-wrap items-center gap-3">
+          {mode === "mylist" && (
+            <button
+              type="button"
+              onClick={() => {
+                const ownerSlug = (ownerParam || "all_owners").trim().replace(/\s+/g, "_");
+                downloadCsv(`inbox_${ownerSlug}_${asOf}.csv`, buildInboxCsv(filteredRows));
+              }}
+              disabled={filteredRows.length === 0}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-base font-medium text-slate-800 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+            >
+              Download CSV
+            </button>
+          )}
+
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
           <button
             type="button"
             onClick={() => setUrlParam({ mode: "overview" })}
@@ -353,6 +369,7 @@ export function InboxPage() {
           >
             My list
           </button>
+        </div>
         </div>
       </div>
 
