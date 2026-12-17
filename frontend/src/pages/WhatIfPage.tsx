@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { useScope } from "../components/Layout";
+import { useScope } from "../scope";
 import {
   Breadcrumbs,
   CalculatingSkeleton,
@@ -26,38 +26,39 @@ export function WhatIfPage() {
   const { asOf, month, buildHref } = useScope();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialAdd = searchParams.get("add");
-  const initialDate = searchParams.get("date") || tomorrowIso(asOf);
+  const addParam = searchParams.get("add");
+  const dateParam = searchParams.get("date");
+  const addKey = `${addParam ?? ""}|${dateParam ?? ""}`;
+  const defaultDate = dateParam || tomorrowIso(asOf);
 
   const [overrides, setOverrides] = useState<Record<string, string>>(() =>
-    initialAdd ? { [initialAdd]: initialDate } : {},
+    addParam ? { [addParam]: defaultDate } : {},
   );
   const [supplySearch, setSupplySearch] = useState("");
-  const [selectedSupply, setSelectedSupply] = useState(initialAdd || "");
-  const [arrivalDate, setArrivalDate] = useState(initialDate);
+  const [selectedSupply, setSelectedSupply] = useState(addParam || "");
+  const [customDate, setCustomDate] = useState<string | null>(null);
+  const [prevAddKey, setPrevAddKey] = useState(addKey);
 
-  useEffect(() => {
-    const addParam = searchParams.get("add");
-    const dateParam = searchParams.get("date") || tomorrowIso(asOf);
+  if (addKey !== prevAddKey) {
+    setPrevAddKey(addKey);
     if (addParam) {
-      setOverrides((prev) => ({ ...prev, [addParam]: dateParam }));
+      setOverrides((prev) => ({ ...prev, [addParam]: defaultDate }));
       setSelectedSupply(addParam);
-      setArrivalDate(dateParam);
+      setCustomDate(dateParam);
     }
-  }, [searchParams, asOf]);
+  }
 
-  useEffect(() => {
-    if (!searchParams.get("date")) {
-      setArrivalDate(tomorrowIso(asOf));
-    }
-  }, [asOf, searchParams]);
+  const arrivalDate = customDate ?? defaultDate;
 
   const optionsQuery = useQuery({
     queryKey: ["whatif-options", asOf, month],
     queryFn: () => api.whatifOptions(asOf, month),
   });
 
-  const supplies = optionsQuery.data?.supplies ?? [];
+  const supplies = useMemo(
+    () => optionsQuery.data?.supplies ?? [],
+    [optionsQuery.data?.supplies],
+  );
 
   const filteredSupplies = useMemo(() => {
     const q = supplySearch.trim().toLowerCase();
@@ -76,11 +77,7 @@ export function WhatIfPage() {
     return list;
   }, [supplies, supplySearch]);
 
-  useEffect(() => {
-    if (!selectedSupply && filteredSupplies.length > 0) {
-      setSelectedSupply(filteredSupplies[0].id);
-    }
-  }, [filteredSupplies, selectedSupply]);
+  const effectiveSupply = selectedSupply || filteredSupplies[0]?.id || "";
 
   const sortedOverridesKey = useMemo(
     () =>
@@ -100,7 +97,7 @@ export function WhatIfPage() {
   });
 
   const addOverride = () => {
-    const target = selectedSupply || filteredSupplies[0]?.id;
+    const target = effectiveSupply;
     if (!target || !arrivalDate) return;
     setOverrides((prev) => ({ ...prev, [target]: arrivalDate }));
   };
@@ -122,7 +119,7 @@ export function WhatIfPage() {
   const resetAll = () => {
     setOverrides({});
     setSupplySearch("");
-    setArrivalDate(tomorrowIso(asOf));
+    setCustomDate(null);
     const sp = new URLSearchParams(searchParams);
     sp.delete("add");
     sp.delete("date");
@@ -178,7 +175,7 @@ export function WhatIfPage() {
             <span className="block text-sm font-medium text-slate-700 mb-1">Supply</span>
             <select
               aria-label="Supply selection"
-              value={selectedSupply}
+              value={effectiveSupply}
               onChange={(e) => setSelectedSupply(e.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
             >
@@ -201,7 +198,7 @@ export function WhatIfPage() {
               type="date"
               aria-label="Arrival date"
               value={arrivalDate}
-              onChange={(e) => setArrivalDate(e.target.value)}
+              onChange={(e) => setCustomDate(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
             />
           </label>

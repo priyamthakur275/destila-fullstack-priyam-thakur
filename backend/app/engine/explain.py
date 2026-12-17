@@ -1,9 +1,15 @@
+from __future__ import annotations
+
 from collections import defaultdict
 import math
+from typing import TYPE_CHECKING
 
 import pandas as pd
 
 from app.engine.chase import chase_list
+
+if TYPE_CHECKING:
+    from app.engine.score import Engine
 
 
 def day_flag_label(
@@ -31,7 +37,7 @@ def compute_day_flags(
     df_day: pd.DataFrame,
     as_of: pd.Timestamp | str | None = None,
 ) -> dict[str, str]:
-    day_exp = dict(zip(df_day["plan_line_id"], df_day["expected_qty"]))
+    day_exp = dict(zip(df_day["plan_line_id"], df_day["expected_qty"], strict=True))
     flags: dict[str, str] = {}
     for r in df_month.itertuples():
         exp_d = float(day_exp.get(r.plan_line_id, r.expected_qty))
@@ -49,12 +55,6 @@ def _whole_pcs(val: float) -> int:
     return int(math.ceil(val - 1e-6)) if val > 0 else 0
 
 
-def _fmt_units(val: float) -> str:
-    if abs(val - round(val)) < 1e-6:
-        return str(int(round(val)))
-    return f"{val:.1f}"
-
-
 def _status_rank(status: str) -> int:
     if status.startswith("No PO"):
         return 0
@@ -69,9 +69,9 @@ def _status_rank(status: str) -> int:
     return 5
 
 
-def product_parts(engine, df: pd.DataFrame, so_id: str, fg_code: str) -> list[dict]:
+def product_parts(engine: Engine, df: pd.DataFrame, so_id: str, fg_code: str) -> list[dict[str, object]]:
     sub = df[(df["so_id"] == so_id) & (df["fg_code"] == fg_code)]
-    prod_names = dict(zip(engine.d["products"]["product_code"], engine.d["products"]["name"]))
+    prod_names = dict(zip(engine.d["products"]["product_code"], engine.d["products"]["name"], strict=True))
 
     todo_lines = [r for r in sub.itertuples() if (r.planned_qty - r.built_qty) > 0 and r.parts]
     if not todo_lines:
@@ -140,19 +140,19 @@ def product_parts(engine, df: pd.DataFrame, so_id: str, fg_code: str) -> list[di
         need_total = float(need_totals[rm])
         free_at_start = float(max(0.0, fp["free_before"]))
         dedup_lots = list(lots_by_rm[rm].values())
-        sum_lots = sum(float(l["qty_effective"]) for l in dedup_lots)
+        sum_lots = sum(float(lot["qty_effective"]) for lot in dedup_lots)
         shortfall = 0.0 if is_pooled else float(max(0.0, need_total - free_at_start - sum_lots))
         if shortfall < 1e-9:
             shortfall = 0.0
 
-        needed_lots = [l for l in dedup_lots if l["needed"]]
+        needed_lots = [lot for lot in dedup_lots if lot["needed"]]
         if is_pooled:
             status = "Common stock"
         elif free_at_start >= need_total - 1e-9:
             status = "In stores"
         elif shortfall > 0:
             status = f"No PO for {_whole_pcs(shortfall)} pcs"
-        elif all((l["p"] is not None and l["p"] >= 0.9) for l in needed_lots):
+        elif all((lot["p"] is not None and lot["p"] >= 0.9) for lot in needed_lots):
             status = "On the way"
         else:
             status = "Waiting on supply"
@@ -203,7 +203,7 @@ def _is_po_approved(engine, po_id: str | None) -> bool:
     return bool(sub.iloc[0]["approved"])
 
 
-def owner_for(engine, meta: dict) -> dict:
+def owner_for(engine: Engine, meta: dict[str, object]) -> dict[str, str]:
     people_df = engine.d["people"]
     kind = meta["kind"]
 
@@ -263,7 +263,7 @@ def _last_part_lane(engine, rm_code: str) -> str:
     return "Domestic"
 
 
-def compute_latest_raise(engine, month: str, parts: list[str]) -> str:
+def compute_latest_raise(engine: Engine, month: str, parts: list[str]) -> str:
     month_end = (
         pd.Timestamp(engine.p["horizon_end"])
         if engine.p["horizon_end"]
@@ -292,11 +292,11 @@ def _fmt_short_date(dt_str: str | None) -> str:
 
 
 def action_text(
-    meta: dict,
+    meta: dict[str, object],
     needed_by: str | None,
     latest_raise: str | None,
     *,
-    engine=None,
+    engine: Engine | None = None,
 ) -> str:
     kind = meta["kind"]
     ev = str(meta["event"])
@@ -305,8 +305,8 @@ def action_text(
     vendor_names: dict[str, str] = {}
     po_approved = True
     if engine is not None:
-        prod_names = dict(zip(engine.d["products"]["product_code"], engine.d["products"]["name"]))
-        vendor_names = dict(zip(engine.d["vendors"]["vendor_id"], engine.d["vendors"]["name"]))
+        prod_names = dict(zip(engine.d["products"]["product_code"], engine.d["products"]["name"], strict=True))
+        vendor_names = dict(zip(engine.d["vendors"]["vendor_id"], engine.d["vendors"]["name"], strict=True))
         if kind == "po":
             po_approved = _is_po_approved(engine, meta.get("po_id"))
     else:
@@ -353,13 +353,13 @@ def action_text(
     return ev
 
 
-def enriched_chase_rows(engine, df: pd.DataFrame, month: str) -> list[dict]:
+def enriched_chase_rows(engine: Engine, df: pd.DataFrame, month: str) -> list[dict[str, object]]:
     base_ch = chase_list(engine, df)
     if base_ch.empty:
         return []
 
-    prod_names = dict(zip(engine.d["products"]["product_code"], engine.d["products"]["name"]))
-    vendor_names = dict(zip(engine.d["vendors"]["vendor_id"], engine.d["vendors"]["name"]))
+    prod_names = dict(zip(engine.d["products"]["product_code"], engine.d["products"]["name"], strict=True))
+    vendor_names = dict(zip(engine.d["vendors"]["vendor_id"], engine.d["vendors"]["name"], strict=True))
 
     event_earliest_build: dict[str, pd.Timestamp] = {}
     event_orders: dict[str, list[tuple[str, str]]] = defaultdict(list)

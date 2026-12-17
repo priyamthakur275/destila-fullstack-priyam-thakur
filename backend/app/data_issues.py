@@ -69,8 +69,8 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
 
     # D7: Plan (so, fg) pairs with no sales_order_line
     active_plan = pp[~pp["so_id"].isin(cancelled_ids)]
-    plan_pairs = set(zip(active_plan["so_id"], active_plan["fg_code"]))
-    sol_pairs = set(zip(sol["so_id"], sol["fg_code"]))
+    plan_pairs = set(zip(active_plan["so_id"], active_plan["fg_code"], strict=True))
+    sol_pairs = set(zip(sol["so_id"], sol["fg_code"], strict=True))
     missing_sol_pairs = sorted(plan_pairs - sol_pairs)
     d7_examples = [f"{s}/{f}" for s, f in missing_sol_pairs[:5]]
 
@@ -95,13 +95,13 @@ def compute_data_issues(d: dict[str, pd.DataFrame], engine) -> list[dict]:
     # D12: Pegged (rm, so) pairs with snapshot stock > 0 but no QC pass ever
     pooled = set(inv[inv["so_id"] == "FREE"]["rm_code"])
     pos_inv = inv[(~inv["rm_code"].isin(pooled)) & (inv["qty_usable"] > 0)]
-    inv_pos_pairs = set(zip(pos_inv["rm_code"], pos_inv["so_id"]))
+    inv_pos_pairs = set(zip(pos_inv["rm_code"], pos_inv["so_id"], strict=True))
     qc_pos = (
         rec.merge(qc[qc["qty_passed"] > 0], on="receipt_id")
         .merge(pol[["po_line_id", "po_id", "rm_code"]], on="po_line_id")
         .merge(po[["po_id", "so_id"]], on="po_id")
     )
-    qc_pass_pairs = set(zip(qc_pos["rm_code"], qc_pos["so_id"]))
+    qc_pass_pairs = set(zip(qc_pos["rm_code"], qc_pos["so_id"], strict=True))
     phantom_pairs = sorted(inv_pos_pairs - qc_pass_pairs)
     d12_examples = [f"{rm}/{s}" for rm, s in phantom_pairs[:8]]
 

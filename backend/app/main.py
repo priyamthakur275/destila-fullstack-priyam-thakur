@@ -4,6 +4,7 @@ from datetime import date
 from functools import lru_cache
 import os
 import re
+import sys
 
 from fastapi import FastAPI, HTTPException, Query
 import numpy as np
@@ -134,11 +135,11 @@ def _build_context(eng: Engine, as_of: str, month: str) -> dict:
 
 
 def _product_names() -> dict[str, str]:
-    return dict(zip(_DATA["products"]["product_code"], _DATA["products"]["name"]))
+    return dict(zip(_DATA["products"]["product_code"], _DATA["products"]["name"], strict=True))
 
 
 def _customer_names() -> dict[str, str]:
-    return dict(zip(_DATA["customers"]["customer_id"], _DATA["customers"]["name"]))
+    return dict(zip(_DATA["customers"]["customer_id"], _DATA["customers"]["name"], strict=True))
 
 
 def _serialize_rollup_row(row) -> dict:
@@ -171,7 +172,14 @@ def _score_or_400(
 async def lifespan(app: FastAPI):
     global _DATA
     if os.environ.get("DATABASE_URL") or not _DATA:
-        _DATA = load_db(get_engine())
+        try:
+            _DATA = load_db(get_engine())
+        except Exception:
+            print(
+                "data/ not found or database not seeded. Put the pack's data folder at ./data (see README)",
+                file=sys.stderr,
+            )
+            sys.exit(1)
     _clear_all_caches()
 
     # Warm default views at startup: Dec at 15 Dec (both horizons), Jan at 15 Dec, Nov at 1 Nov, Dec half-month
@@ -231,7 +239,7 @@ def _closed_month_actual_summary(as_of: str, target_month: str) -> dict:
 
     price_map = _DATA["sales_order_lines"].groupby(["so_id", "fg_code"])["unit_price"].mean()
     fg_med = _DATA["sales_order_lines"].groupby("fg_code")["unit_price"].median()
-    plan["price"] = [price_map.get((s, f), fg_med.get(f)) for s, f in zip(plan["so_id"], plan["fg_code"])]
+    plan["price"] = [price_map.get((s, f), fg_med.get(f)) for s, f in zip(plan["so_id"], plan["fg_code"], strict=True)]
 
     t = pd.Timestamp(as_of)
     act = _DATA["production_actuals"]
@@ -493,7 +501,7 @@ def list_orders(
     for _, orow in rollup(df, "order").iterrows():
         so_id = str(orow["so_id"])
         lines = df[df["so_id"] == so_id]
-        line_flags = [flags[l] for l in lines["plan_line_id"]]
+        line_flags = [flags[lid] for lid in lines["plan_line_id"]]
         total_lines = len(line_flags)
         behind_lines = sum(1 for f in line_flags if f == "Behind plan")
         unlikely_lines = sum(1 for f in line_flags if f == "Unlikely on the day")
@@ -996,7 +1004,7 @@ def get_whatif_options(
     eng, _, _ = _score_or_400(as_of, month)
     chase_gain_map = {r["event"]: r["value_gain"] for r in _get_chase_rows(as_of, month)}
     prod_names = _product_names()
-    vendor_names = dict(zip(_DATA["vendors"]["vendor_id"], _DATA["vendors"]["name"]))
+    vendor_names = dict(zip(_DATA["vendors"]["vendor_id"], _DATA["vendors"]["name"], strict=True))
 
     rec_sum = eng.rc.groupby("po_line_id")["qty"].sum()
     rec_cnt = eng.rc.groupby("po_line_id")["qty"].size()
@@ -1193,7 +1201,7 @@ def get_backtest(
     g_cal = g.copy()
     g_cal["bucket"] = pd.cut(g_cal["pf"], edges, labels=labels)
     calibration = []
-    for lbl, (lo, hi) in zip(labels, display_edges):
+    for lbl, (lo, hi) in zip(labels, display_edges, strict=True):
         sub = g_cal[g_cal["bucket"] == lbl]
         cnt = int(len(sub))
         calibration.append(

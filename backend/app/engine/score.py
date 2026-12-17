@@ -8,7 +8,7 @@ from app.engine.params import PARAMS
 from app.engine.rates import fit_models
 
 
-def select_plan(pp, month):
+def select_plan(pp: pd.DataFrame, month: str) -> tuple[pd.DataFrame, str, str]:
     """Plan for a month: its final version if one exists, else its latest draft version."""
     m = pp[pp.build_date.dt.to_period("M").astype(str) == month]
     if m.empty:
@@ -21,7 +21,13 @@ def select_plan(pp, month):
 
 
 class Engine:
-    def __init__(self, d, as_of, params=None, overrides=None):
+    def __init__(
+        self,
+        d: dict[str, pd.DataFrame],
+        as_of: str | pd.Timestamp,
+        params: dict[str, object] | None = None,
+        overrides: dict[str, str] | None = None,
+    ) -> None:
         self.d, self.t = d, pd.Timestamp(as_of)
         self.overrides = dict(overrides or {})
         self.event_meta = {}
@@ -72,7 +78,7 @@ class Engine:
             self.yield_,
         ) = fit_models(self.po, self.pol, self.rc, self.t, self.p)
 
-    def audit(self):
+    def audit(self) -> dict[str, pd.Timestamp]:
         return dict(
             po_created_at=self.po["created_at"].max(),
             po_approved_at=self.po.loc[self.po["approved"], "approved_at"].max(),
@@ -83,12 +89,12 @@ class Engine:
         )
 
     @staticmethod
-    def _p_within(h, age, days):
+    def _p_within(h: np.ndarray, age: int, days: int) -> float:
         if days <= 0:
             return 0.0
         return float(1 - np.exp(-h[age : age + days].sum()))
 
-    def p_event(self, lot, deadline):
+    def p_event(self, lot: dict[str, object], deadline: pd.Timestamp) -> float:
         ov = self.overrides.get(lot["event"])
         if ov is not None:
             return 1.0 if pd.Timestamp(ov) + pd.Timedelta(days=self.p["qc_lag_days"]) <= deadline else 0.0
@@ -110,10 +116,12 @@ class Engine:
         p_appr_day = surv[:-1] * (1 - np.exp(-ha))
         return float(sum(p_appr_day[w] * self._p_within(h, 0, days - w - 1) for w in range(len(ha))))
 
-    def supply_lots(self, rm, so):
+    def supply_lots(self, rm: str, so: str) -> list[dict[str, object]]:
         lots = []
         rc = self.rc[(self.rc.rm_code == rm) & (self.rc.so_id == so)]
-        y = lambda v: self.yield_.get(v, 1.0)
+
+        def y(v: str) -> float:
+            return float(self.yield_.get(v, 1.0))
         for r in rc[rc.checked_at.isna()].itertuples():
             lots.append(
                 dict(
@@ -163,7 +171,7 @@ class Engine:
         lots.sort(key=lambda L: (L["order"], L["row"].get("created_at", self.t)))
         return lots
 
-    def score_month(self, month):
+    def score_month(self, month: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         d, t = self.d, self.t
         plan, self.plan_version, self.plan_status = select_plan(d["production_plan"], month)
         cancelled = set(d["sales_orders"][d["sales_orders"].status == "cancelled"].so_id)
@@ -171,10 +179,12 @@ class Engine:
         plan = plan[~plan.so_id.isin(cancelled)].sort_values(["build_date", "plan_line_id"])
         if self.p["plan_until"]:
             plan = plan[plan.build_date <= pd.Timestamp(self.p["plan_until"])]
+            if plan.empty:
+                raise ValueError(f"no plan lines for {month} up to {self.p['plan_until']}")
         price = d["sales_order_lines"].groupby(["so_id", "fg_code"]).unit_price.mean()
         fg_med = d["sales_order_lines"].groupby("fg_code").unit_price.median()
-        plan["price_missing"] = [(s, f) not in price.index for s, f in zip(plan.so_id, plan.fg_code)]
-        plan["price"] = [price.get((s, f), fg_med.get(f)) for s, f in zip(plan.so_id, plan.fg_code)]
+        plan["price_missing"] = [(s, f) not in price.index for s, f in zip(plan.so_id, plan.fg_code, strict=True)]
+        plan["price"] = [price.get((s, f), fg_med.get(f)) for s, f in zip(plan.so_id, plan.fg_code, strict=True)]
         m0 = pd.Period(month).start_time
         built = self.act[self.act.build_date >= m0].groupby(["so_id", "fg_code"]).built_qty.sum().to_dict()
         bom = d["bom"]
@@ -283,7 +293,7 @@ class Engine:
             )
         cuts = sorted({0.0, float(todo)} | {min(max(u, 0), todo) for _, pts in per_rm for u, _ in pts})
         segs, exp, pe_cache = [], 0.0, {}
-        for lo, hi in zip(cuts[:-1], cuts[1:]):
+        for lo, hi in zip(cuts[:-1], cuts[1:], strict=True):
             if hi - lo < 1e-9:
                 continue
             mid = (lo + hi) / 2

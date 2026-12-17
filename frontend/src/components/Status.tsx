@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { formatFullRupees, formatMoney } from "../format";
-
-export type Tone = "green" | "amber" | "red" | "neutral";
+import type { Tone } from "../tones";
 
 const TONE_CLASSES: Record<Tone, string> = {
   green: "bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]",
@@ -63,26 +62,6 @@ export function StatusChip({
       <span>{label}</span>
     </span>
   );
-}
-
-export function dayFlagTone(flag: string): Tone {
-  if (flag === "Built" || flag === "On track") return "green";
-  if (flag === "At risk" || flag === "Behind plan") return "amber";
-  if (flag === "Unlikely on the day") return "red";
-  return "neutral";
-}
-
-export function partStatusTone(status: string): Tone {
-  if (status === "In stores" || status === "Common stock" || status === "On the way") return "green";
-  if (status === "Waiting on supply") return "amber";
-  if (status.startsWith("No PO")) return "red";
-  return "neutral";
-}
-
-export function severityTone(sev: string): Tone {
-  if (sev === "Critical") return "red";
-  if (sev === "Warning") return "amber";
-  return "neutral";
 }
 
 export function MoneyText({

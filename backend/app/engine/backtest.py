@@ -3,13 +3,13 @@ import pandas as pd
 from app.engine.score import Engine
 
 
-def actual_month(d, month):
+def actual_month(d: dict[str, pd.DataFrame], month: str) -> pd.Series:
     a = d["production_actuals"]
     a = a[a.build_date.dt.to_period("M").astype(str) == month]
     return a.groupby(["so_id", "fg_code"]).built_qty.sum()
 
 
-def fit_late_cover(d, as_of) -> dict:
+def fit_late_cover(d: dict[str, pd.DataFrame], as_of: str | pd.Timestamp) -> dict[str, object]:
     t = pd.Timestamp(as_of)
     pp = d["production_plan"]
     fin = pp[pp.plan_status == "final"]
@@ -54,7 +54,7 @@ def fit_late_cover(d, as_of) -> dict:
     return {"late_cover_rate": best_c, "fitted_on": closed, "errors": errors}
 
 
-def cached_fit_late_cover(d, as_of) -> dict:
+def cached_fit_late_cover(d: dict[str, pd.DataFrame], as_of: str | pd.Timestamp) -> dict[str, object]:
     t = pd.Timestamp(as_of)
     cache = d["production_plan"].attrs.setdefault("_late_cover_cache", {})
     key = t.strftime("%Y-%m-%d")
@@ -63,16 +63,23 @@ def cached_fit_late_cover(d, as_of) -> dict:
     return cache[key]
 
 
-def backtest(d, as_of, month, params=None):
+def backtest(
+    d: dict[str, pd.DataFrame],
+    as_of: str | pd.Timestamp,
+    month: str,
+    params: dict[str, object] | None = None,
+) -> tuple[Engine, pd.DataFrame, pd.DataFrame, dict[str, float]]:
     e = Engine(d, as_of, params)
-    df, exc = e.score_month(month)
+    df, _ = e.score_month(month)
+    if df.empty:
+        raise ValueError(f"no plan lines for {month}")
     act = actual_month(d, month)
     g = df.groupby(["so_id", "fg_code"]).agg(
         planned=("planned_qty", "sum"),
         expected=("expected_qty", "sum"),
         price=("price", "first"),
     )
-    g["actual"] = [min(act.get(k, 0), p) for k, p in zip(g.index, g.planned)]
+    g["actual"] = [min(act.get(k, 0), p) for k, p in zip(g.index, g.planned, strict=True)]
     s = dict(
         pred_qty=g.expected.sum() / g.planned.sum(),
         act_qty=g.actual.sum() / g.planned.sum(),

@@ -68,14 +68,14 @@ def test_orders_list_sums_to_month(client):
 def test_day_flag_behind_plan_vs_unlikely(client):
     dec3 = client.get("/api/days/2026-12-03?as_of=2026-12-15&month=2026-12")
     assert dec3.status_code == 200
-    dec3_lines = [l for o in dec3.json()["orders"] for l in o["lines"] if l["built_qty"] < l["planned_qty"]]
+    dec3_lines = [line for o in dec3.json()["orders"] for line in o["lines"] if line["built_qty"] < line["planned_qty"]]
     assert len(dec3_lines) > 0
-    assert all(l["day_flag"] == "Behind plan" for l in dec3_lines)
+    assert all(line["day_flag"] == "Behind plan" for line in dec3_lines)
 
     dec21 = client.get("/api/days/2026-12-21?as_of=2026-12-15&month=2026-12")
     assert dec21.status_code == 200
-    dec21_lines = [l for o in dec21.json()["orders"] for l in o["lines"]]
-    assert any(l["day_flag"] == "Unlikely on the day" for l in dec21_lines)
+    dec21_lines = [line for o in dec21.json()["orders"] for line in o["lines"]]
+    assert any(line["day_flag"] == "Unlikely on the day" for line in dec21_lines)
 
 
 def test_action_text_formatted_dates(client):

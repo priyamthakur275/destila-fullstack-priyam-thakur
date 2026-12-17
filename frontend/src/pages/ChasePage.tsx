@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { useScope } from "../components/Layout";
+import { useScope } from "../scope";
 import {
   Breadcrumbs,
   CalculatingSkeleton,
@@ -43,7 +43,7 @@ export function ChasePage() {
     queryFn: () => api.chase(asOf, month, 500),
   });
 
-  const rows = query.data?.rows ?? [];
+  const rows = useMemo(() => query.data?.rows ?? [], [query.data?.rows]);
 
   const ownerOptions = useMemo(() => {
     const names = new Set(rows.map((r) => r.owner.name));

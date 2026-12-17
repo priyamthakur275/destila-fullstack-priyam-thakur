@@ -45,10 +45,7 @@ def build_inbox_payload(d: dict[str, pd.DataFrame], engine) -> dict:
         var_missing = pd.isna(r.value_at_risk)
         is_first = bool(first_occurrence.iloc[idx - 1])
 
-        if rm in engine.pooled:
-            ledger_usable = None
-        else:
-            ledger_usable = float(engine.stock.get((rm, so), 0))
+        ledger_usable = None if rm in engine.pooled else float(engine.stock.get((rm, so), 0))
 
         is_mismatch = bool(
             (rm in engine.untracked)

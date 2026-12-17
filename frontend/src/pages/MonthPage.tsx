@@ -10,7 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../api";
-import { useScope } from "../components/Layout";
+import { useScope } from "../scope";
 import { CalculatingSkeleton, Card, ErrorBanner, MoneyText } from "../components/Status";
 import {
   allocatePartsToTotal,

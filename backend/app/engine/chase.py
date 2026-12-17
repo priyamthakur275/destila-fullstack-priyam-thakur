@@ -1,13 +1,19 @@
+from __future__ import annotations
+
 from collections import defaultdict
+from typing import TYPE_CHECKING
 
 import pandas as pd
 
+if TYPE_CHECKING:
+    from app.engine.score import Engine
 
-def chase_list(engine, df):
+
+def chase_list(engine: Engine, df: pd.DataFrame) -> pd.DataFrame:
     """Rupees gained per event if that event were made certain, other events unchanged."""
     gain = defaultdict(float)
     for r in df.itertuples():
-        for units, evs, p, _ in r.segments:
+        for units, evs, _p, _ in r.segments:
             if not evs:
                 continue
             for ev, pe in evs.items():

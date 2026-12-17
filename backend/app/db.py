@@ -1,5 +1,7 @@
 import os
-from sqlalchemy import Engine as SAEngine, create_engine
+
+from sqlalchemy import Engine as SAEngine
+from sqlalchemy import create_engine
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://destila:destila@db:5432/destila"
 

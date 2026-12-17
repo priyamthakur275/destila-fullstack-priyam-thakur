@@ -13,7 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../api";
-import { useScope } from "../components/Layout";
+import { useScope } from "../scope";
 import { Breadcrumbs, CalculatingSkeleton, Card, ErrorBanner } from "../components/Status";
 import historyRows from "../content/backtest_history.json";
 import { formatPieces, formatShare } from "../format";

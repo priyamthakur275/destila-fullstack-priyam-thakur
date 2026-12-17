@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
-import { useScope } from "../components/Layout";
+import { useScope } from "../scope";
 import {
   Breadcrumbs,
   CalculatingSkeleton,

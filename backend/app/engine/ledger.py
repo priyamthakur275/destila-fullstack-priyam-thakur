@@ -1,7 +1,12 @@
 import pandas as pd
 
 
-def compute_stock(d: dict, t: pd.Timestamp, rc: pd.DataFrame, act: pd.DataFrame):
+def compute_stock(
+    d: dict[str, pd.DataFrame],
+    t: pd.Timestamp,
+    rc: pd.DataFrame,
+    act: pd.DataFrame,
+) -> tuple[dict[tuple[str, str], float], set[str], set[str], pd.Timestamp]:
     inv = d["inventory_snapshots"]
     s0 = inv[inv.snapshot_date <= t].snapshot_date.max()
     base = inv[inv.snapshot_date == s0].groupby(["rm_code", "so_id"]).qty_usable.sum()

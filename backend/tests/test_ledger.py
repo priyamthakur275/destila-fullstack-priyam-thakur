@@ -19,7 +19,7 @@ def test_snapshot_ledger(d):
     total_pairs = 0
     exact_matches = 0
 
-    for s0, s1 in zip(snap_dates[:-1], snap_dates[1:]):
+    for s0, s1 in zip(snap_dates[:-1], snap_dates[1:], strict=True):
         base = (
             inv[(inv.snapshot_date == s0) & inv.rm_code.isin(tracked_pegged)]
             .groupby(["rm_code", "so_id"])

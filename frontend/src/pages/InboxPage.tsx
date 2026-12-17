@@ -12,7 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../api";
-import { useScope } from "../components/Layout";
+import { useScope } from "../scope";
 import {
   Breadcrumbs,
   CalculatingSkeleton,
@@ -20,8 +20,8 @@ import {
   ErrorBanner,
   MoneyText,
   StatusChip,
-  severityTone,
 } from "../components/Status";
+import { severityTone } from "../tones";
 import {
   allocatePartsToTotal,
   formatFullRupees,
@@ -90,7 +90,7 @@ export function InboxPage() {
   };
 
   const data = query.data;
-  const rows = data?.rows ?? [];
+  const rows = useMemo(() => data?.rows ?? [], [data?.rows]);
 
   const myOwnerRows = useMemo(() => {
     if (!ownerParam) return rows;

@@ -2,6 +2,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sqlalchemy.engine import Engine as SAEngine
 
 TABLE_STEMS = (
     "bom",
@@ -70,9 +71,18 @@ def type_tables(raw: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
 def load_csv(root: str | Path) -> dict[str, pd.DataFrame]:
     base = Path(root)
     tables_dir = base / "tables"
-    raw: dict[str, pd.DataFrame] = {
-        stem: pd.read_csv(tables_dir / f"{stem}.csv") for stem in TABLE_STEMS
-    }
+    if not tables_dir.is_dir():
+        raise FileNotFoundError(
+            "data/ not found. Put the pack's data folder at ./data (see README)"
+        )
+    raw: dict[str, pd.DataFrame] = {}
+    for stem in TABLE_STEMS:
+        p = tables_dir / f"{stem}.csv"
+        if not p.is_file():
+            raise FileNotFoundError(
+                f"data/ not found. Put the pack's data folder at ./data (missing tables/{stem}.csv)"
+            )
+        raw[stem] = pd.read_csv(p)
     bonus_dir = base / "bonus"
     for stem in BONUS_STEMS:
         p = bonus_dir / f"{stem}.csv"
@@ -81,7 +91,7 @@ def load_csv(root: str | Path) -> dict[str, pd.DataFrame]:
     return type_tables(raw)
 
 
-def load_db(sa_engine) -> dict[str, pd.DataFrame]:
+def load_db(sa_engine: SAEngine) -> dict[str, pd.DataFrame]:
     raw: dict[str, pd.DataFrame] = {}
     with sa_engine.connect() as conn:
         for stem in (*TABLE_STEMS, *BONUS_STEMS):
