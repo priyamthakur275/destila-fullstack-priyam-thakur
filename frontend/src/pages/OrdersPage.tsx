@@ -69,7 +69,7 @@ export function OrdersPage() {
       </div>
 
       <Card>
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-sm text-slate-600">

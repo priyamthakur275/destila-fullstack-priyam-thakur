@@ -69,5 +69,6 @@ flowchart LR
 - Lots on different purchase orders are treated as statistically independent.
 - Back-testing covers one full closed month (November, plus the 1–14 December mid-month check) with one fitted late-cover parameter (`0.25`, fitted on October only as of 1 November and October+November as of 15 December).
 - Product-level calibration error (MAE) is about 27 percentage points on November (`0.269`).
+- Local demo only (no login or user accounts); runs on `http://localhost:8080`, first start takes about 7 seconds until `/api/health` is ready and about 30 seconds for background cache warm-up, and the `data/` folder must be supplied separately and is never committed.
 
 data/ is not in this repo and must never be published.

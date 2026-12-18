@@ -88,7 +88,7 @@ export function VendorDetailPage() {
         {data.open_pos.length === 0 ? (
           <p className="text-slate-600">No open purchase orders for this supplier.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-sm text-slate-600">

@@ -296,7 +296,7 @@ export function WhatIfPage() {
                 Add one or more supply arrival dates above to see which plan lines improve.
               </p>
             ) : (
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 text-sm text-slate-600">

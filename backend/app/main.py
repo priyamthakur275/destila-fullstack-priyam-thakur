@@ -2,9 +2,12 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 from datetime import date
 from functools import lru_cache
+import logging
 import os
 import re
 import sys
+import threading
+import time
 
 from fastapi import FastAPI, HTTPException, Query
 import numpy as np
@@ -28,6 +31,8 @@ from app.inbox import build_inbox_payload
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
+LOGGER = logging.getLogger("uvicorn.error")
+_CUTOFFS_LOCK = threading.Lock()
 
 _DATA: dict[str, pd.DataFrame] = {}
 
@@ -119,7 +124,9 @@ def _clear_all_caches() -> None:
     _get_chase_rows.cache_clear()
     _get_inbox.cache_clear()
     _get_data_issues.cache_clear()
-    _get_backtest_cutoffs.cache_clear()
+    _get_backtest_cutoffs_cached.cache_clear()
+    _cached_months_payload.cache_clear()
+    _cached_month_payload.cache_clear()
 
 
 def _build_context(eng: Engine, as_of: str, month: str) -> dict:
@@ -169,6 +176,30 @@ def _score_or_400(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _warm_default_views(stop_event: threading.Event | None = None) -> None:
+    t0 = time.perf_counter()
+    try:
+        steps = [
+            lambda: _cached_month_payload("2026-12-15", "2026-12"),
+            lambda: _cached_months_payload("2026-12-15", "2026-12"),
+            lambda: _get_backtest_cutoffs(),
+            lambda: _run_engine("2026-12-15", "2027-01"),
+            lambda: _run_engine("2026-11-01", "2026-11"),
+            lambda: _run_engine(
+                "2026-12-01",
+                "2026-12",
+                frozenset([("horizon_end", "2026-12-14"), ("plan_until", "2026-12-14")]),
+            ),
+        ]
+        for fn in steps:
+            if stop_event is not None and stop_event.is_set():
+                return
+            fn()
+        LOGGER.info("Background cache warm-up completed in %.2fs", time.perf_counter() - t0)
+    except Exception:
+        LOGGER.exception("Background cache warm-up failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _DATA
@@ -183,16 +214,19 @@ async def lifespan(app: FastAPI):
             sys.exit(1)
     _clear_all_caches()
 
-    # Warm default views at startup: Dec at 15 Dec (both horizons), Jan at 15 Dec, Nov at 1 Nov, Dec half-month
-    _run_engine("2026-12-15", "2026-12")
-    _run_engine("2026-12-15", "2026-12", frozenset([("horizon", "build_date")]))
-    _get_day_flags("2026-12-15", "2026-12")
-    _get_chase_rows("2026-12-15", "2026-12")
-    _run_engine("2026-12-15", "2027-01")
-    _run_engine("2026-11-01", "2026-11")
-    _run_engine("2026-12-01", "2026-12", frozenset([("horizon_end", "2026-12-14"), ("plan_until", "2026-12-14")]))
-    yield
-    _clear_all_caches()
+    stop_event = threading.Event()
+    warm_thread = threading.Thread(
+        target=_warm_default_views,
+        args=(stop_event,),
+        name="cache-warmup",
+        daemon=True,
+    )
+    warm_thread.start()
+    try:
+        yield
+    finally:
+        stop_event.set()
+        _clear_all_caches()
 
 
 app = FastAPI(title="Destila Plan Readiness API", lifespan=lifespan)
@@ -267,13 +301,8 @@ def _closed_month_actual_summary(as_of: str, target_month: str) -> dict:
     }
 
 
-@app.get("/api/months")
-def get_months(
-    as_of: str = Query(default="2026-12-15"),
-    month: str = Query(default="2026-12"),
-):
-    as_of = _validate_date_str(as_of, "as_of")
-    month = _validate_month(month)
+@lru_cache(maxsize=32)
+def _cached_months_payload(as_of: str, month: str) -> dict:
     ctx_eng, _, _ = _score_or_400(as_of, month)
     context = _build_context(ctx_eng, as_of, month)
 
@@ -302,13 +331,18 @@ def get_months(
     return {"context": context, "months": rows}
 
 
-@app.get("/api/month")
-def get_month(
+@app.get("/api/months")
+def get_months(
     as_of: str = Query(default="2026-12-15"),
     month: str = Query(default="2026-12"),
 ):
     as_of = _validate_date_str(as_of, "as_of")
     month = _validate_month(month)
+    return _cached_months_payload(as_of, month)
+
+
+@lru_cache(maxsize=32)
+def _cached_month_payload(as_of: str, month: str) -> dict:
     eng, df, excluded = _score_or_400(as_of, month)
     context = _build_context(eng, as_of, month)
 
@@ -362,6 +396,16 @@ def get_month(
         "lost_by_reason": lost,
         "top_actions": top_actions,
     }
+
+
+@app.get("/api/month")
+def get_month(
+    as_of: str = Query(default="2026-12-15"),
+    month: str = Query(default="2026-12"),
+):
+    as_of = _validate_date_str(as_of, "as_of")
+    month = _validate_month(month)
+    return _cached_month_payload(as_of, month)
 
 
 @app.get("/api/days/{day_date}")
@@ -1244,7 +1288,7 @@ def get_backtest(
 
 
 @lru_cache(maxsize=2)
-def _get_backtest_cutoffs() -> list[dict]:
+def _get_backtest_cutoffs_cached() -> list[dict]:
     specs: list[tuple[str, str, str, dict[str, object] | None, bool]] = [
         ("2026-11-01", "2026-11", "1-30 Nov", None, False),
         ("2026-11-08", "2026-11", "1-30 Nov", None, False),
@@ -1292,6 +1336,11 @@ def _get_backtest_cutoffs() -> list[dict]:
             }
         )
     return rows
+
+
+def _get_backtest_cutoffs() -> list[dict]:
+    with _CUTOFFS_LOCK:
+        return _get_backtest_cutoffs_cached()
 
 
 @app.get("/api/backtest/cutoffs")

@@ -117,7 +117,7 @@ export function PoDetailPage() {
       </Card>
 
       <Card title="PO lines">
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-sm text-slate-600">
@@ -159,7 +159,7 @@ export function PoDetailPage() {
           {data.receipts.length === 0 ? (
             <p className="text-slate-600">No deliveries booked yet as of {formatShortDate(asOf)}.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 text-sm text-slate-600">
@@ -197,7 +197,7 @@ export function PoDetailPage() {
           {data.depends.length === 0 ? (
             <p className="text-slate-600">No active lines in {formatMonthFull(month)} depend on this PO.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 text-sm text-slate-600">

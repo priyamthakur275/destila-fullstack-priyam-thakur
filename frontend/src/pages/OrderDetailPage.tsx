@@ -91,7 +91,7 @@ export function OrderDetailPage() {
         {data.products.length === 0 ? (
           <p className="text-slate-600">No active lines for this order in {formatMonthFull(month)}.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-sm text-slate-600">

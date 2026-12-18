@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -64,9 +65,26 @@ function MonthBacktestNote({ backtestHref }: { backtestHref: string }) {
   );
 }
 
+function useIsNarrowScreen(): boolean {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = () => setNarrow(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return narrow;
+}
+
 export function MonthPage() {
   const { asOf, month, buildHref } = useScope();
   const navigate = useNavigate();
+  const isNarrow = useIsNarrowScreen();
 
   const query = useQuery({
     queryKey: ["month", asOf, month],
@@ -233,7 +251,11 @@ export function MonthPage() {
                     }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fill: "#334155", fontSize: 14 }} interval={2} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: "#334155", fontSize: 14 }}
+                      interval={isNarrow ? 6 : 2}
+                    />
                     <YAxis
                       ticks={yTicks}
                       tickFormatter={(v: number) => formatLakhsAxis(v)}
@@ -295,7 +317,7 @@ export function MonthPage() {
         subtitle="Top 3 actions ranked by plan value gained if resolved"
         className="p-5"
       >
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-sm text-slate-600">

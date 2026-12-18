@@ -116,7 +116,7 @@ export function DayPage() {
                 </div>
 
                 {isOpen && (
-                  <div className="mt-3 ml-8 overflow-x-auto">
+                  <div tabIndex={0} className="mt-3 ml-8 overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-slate-200 text-sm text-slate-600">

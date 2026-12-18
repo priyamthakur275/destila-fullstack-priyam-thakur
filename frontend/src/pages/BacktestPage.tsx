@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -18,9 +18,26 @@ import { Breadcrumbs, CalculatingSkeleton, Card, ErrorBanner } from "../componen
 import historyRows from "../content/backtest_history.json";
 import { formatPieces, formatShare } from "../format";
 
+function useIsNarrowScreen(): boolean {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = () => setNarrow(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return narrow;
+}
+
 export function BacktestPage() {
   const { buildHref } = useScope();
   const [showAllProducts, setShowAllProducts] = useState(false);
+  const isNarrow = useIsNarrowScreen();
 
   const novQuery = useQuery({
     queryKey: ["backtest", "2026-11-01", "2026-11"],
@@ -89,7 +106,11 @@ export function BacktestPage() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={calData} margin={{ top: 24, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="bucket" tick={{ fill: "#334155", fontSize: 14 }} />
+                <XAxis
+                  dataKey="bucket"
+                  tick={{ fill: "#334155", fontSize: isNarrow ? 12 : 14 }}
+                  interval={isNarrow ? 1 : undefined}
+                />
                 <YAxis unit="%" domain={[0, 110]} tick={{ fill: "#334155", fontSize: 14 }} />
                 <Tooltip formatter={(val) => `${val}%`} />
                 <Legend wrapperStyle={{ fontSize: "14px" }} />
@@ -99,7 +120,7 @@ export function BacktestPage() {
                     position="top"
                     formatter={(v: unknown) => `${v}%`}
                     fill="#1e3a8a"
-                    fontSize={14}
+                    fontSize={isNarrow ? 11 : 14}
                   />
                 </Bar>
                 <Bar dataKey="actual" name="Actually built" fill="#15803d" radius={[4, 4, 0, 0]} isAnimationActive={false}>
@@ -108,13 +129,13 @@ export function BacktestPage() {
                     position="top"
                     formatter={(v: unknown) => `${v}%`}
                     fill="#14532d"
-                    fontSize={14}
+                    fontSize={isNarrow ? 11 : 14}
                   />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="mt-3 grid grid-cols-6 gap-2 text-center text-sm text-slate-600">
+          <div className="mt-3 grid grid-cols-2 md:grid-cols-6 gap-2 text-center text-sm text-slate-600">
             {calData.map((b) => (
               <div key={b.bucket} className="rounded bg-slate-50 py-1.5 px-1">
                 <div className="font-medium text-slate-900">{b.bucket}</div>
@@ -129,7 +150,7 @@ export function BacktestPage() {
           subtitle="From our back-test runs"
           className="lg:col-span-5"
         >
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-sm text-slate-600">
@@ -178,7 +199,7 @@ export function BacktestPage() {
             No historical products available for this check.
           </p>
         ) : showAllProducts ? (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-sm text-slate-600">
@@ -244,7 +265,7 @@ export function BacktestPage() {
           </p>
         ) : cutoffsQuery.data && cutoffsQuery.data.rows.length > 0 ? (
           <div className="space-y-4">
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[15px]">
                 <thead>
                   <tr className="border-b border-slate-200 text-sm text-slate-600">
