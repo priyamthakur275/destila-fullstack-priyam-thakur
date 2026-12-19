@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -34,6 +34,22 @@ import type { InboxRow } from "../types";
 
 const SEV_RANK: Record<string, number> = { Critical: 0, Warning: 1, Watch: 2 };
 
+function useIsNarrowScreen(): boolean {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = () => setNarrow(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return narrow;
+}
+
 function renderBarEndLabel(props: {
   x?: number | string;
   y?: number | string;
@@ -63,6 +79,7 @@ function renderBarEndLabel(props: {
 export function InboxPage() {
   const { asOf, month, buildHref } = useScope();
   const [searchParams, setSearchParams] = useSearchParams();
+  const isNarrow = useIsNarrowScreen();
 
   const mode = searchParams.get("mode") === "mylist" ? "mylist" : "overview";
   const ownerParam = searchParams.get("owner") || "";
@@ -426,87 +443,140 @@ export function InboxPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card title="At risk by customer" subtitle="Counted once per product and build date">
-              <div className="h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={customerChartData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 96, left: 16, bottom: 4 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                    <XAxis
-                      type="number"
-                      tickFormatter={(v: number) => formatMoney(v)}
-                      tick={{ fill: "#334155", fontSize: 14 }}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="customer"
-                      width={190}
-                      tick={{ fill: "#0f172a", fontSize: 14 }}
-                    />
-                    <Tooltip formatter={(val) => formatFullRupees(Number(val))} />
-                    <Bar dataKey="value_at_risk" name="At risk" fill="#b91c1c" radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                      <LabelList dataKey="displayLabel" content={renderBarEndLabel} />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              {isNarrow ? (
+                <div className="space-y-3">
+                  {customerChartData.map((row) => {
+                    const maxVal = Math.max(1, ...customerChartData.map((r) => r.value_at_risk));
+                    const pct = Math.max(2, Math.round((row.value_at_risk / maxVal) * 100));
+                    return (
+                      <div key={row.customer} title={`${row.customer}: ${formatFullRupees(row.value_at_risk)}`}>
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="font-medium text-slate-900 truncate">{row.customer}</span>
+                          <span className="font-semibold text-slate-900 tabular-nums shrink-0">
+                            {row.displayLabel}
+                          </span>
+                        </div>
+                        <div className="mt-1 h-3 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div className="h-full rounded-full bg-[#b91c1c]" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={customerChartData}
+                      layout="vertical"
+                      margin={{ top: 4, right: 96, left: 16, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                      <XAxis
+                        type="number"
+                        tickFormatter={(v: number) => formatMoney(v)}
+                        tick={{ fill: "#334155", fontSize: 14 }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="customer"
+                        width={190}
+                        tick={{ fill: "#0f172a", fontSize: 14 }}
+                      />
+                      <Tooltip formatter={(val) => formatFullRupees(Number(val))} />
+                      <Bar dataKey="value_at_risk" name="At risk" fill="#b91c1c" radius={[0, 4, 4, 0]} isAnimationActive={false}>
+                        <LabelList dataKey="displayLabel" content={renderBarEndLabel} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </Card>
 
             <Card title="Who holds the most">
-              <div className="h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={ownerChartData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 96, left: 16, bottom: 4 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                    <XAxis
-                      type="number"
-                      tickFormatter={(v: number) => formatMoney(v)}
-                      tick={{ fill: "#334155", fontSize: 14 }}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="owner"
-                      width={135}
-                      tick={{ fill: "#0f172a", fontSize: 14 }}
-                    />
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        if (!active || !payload?.length) return null;
-                        const row = payload[0].payload as InboxRow & {
-                          owner: string;
-                          bottleneck_value_at_risk: number;
-                          touched_value_at_risk: number;
-                        };
-                        return (
-                          <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm text-sm">
-                            <div className="font-semibold text-slate-900">{row.owner}</div>
-                            <div className="text-[#b91c1c] mt-1">
-                              Primary bottleneck: {formatFullRupees(row.bottleneck_value_at_risk)}
-                            </div>
-                            <div className="text-slate-600">
-                              All touched orders: {formatFullRupees(row.touched_value_at_risk)}
-                            </div>
-                          </div>
-                        );
-                      }}
-                    />
-                    <Bar
-                      dataKey="bottleneck_value_at_risk"
-                      name="Primary bottleneck at risk"
-                      fill="#1d4ed8"
-                      radius={[0, 4, 4, 0]}
-                      isAnimationActive={false}
+              {isNarrow ? (
+                <div className="space-y-3">
+                  {ownerChartData.map((row) => {
+                    const maxVal = Math.max(
+                      1,
+                      ...ownerChartData.map((r) => r.bottleneck_value_at_risk),
+                    );
+                    const pct = Math.max(
+                      2,
+                      Math.round((row.bottleneck_value_at_risk / maxVal) * 100),
+                    );
+                    return (
+                      <div
+                        key={row.owner}
+                        title={`${row.owner}: ${formatFullRupees(row.bottleneck_value_at_risk)}`}
+                      >
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="font-medium text-slate-900 truncate">{row.owner}</span>
+                          <span className="font-semibold text-slate-900 tabular-nums shrink-0">
+                            {row.displayLabel}
+                          </span>
+                        </div>
+                        <div className="mt-1 h-3 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div className="h-full rounded-full bg-[#1d4ed8]" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={ownerChartData}
+                      layout="vertical"
+                      margin={{ top: 4, right: 96, left: 16, bottom: 4 }}
                     >
-                      <LabelList dataKey="displayLabel" content={renderBarEndLabel} />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                      <XAxis
+                        type="number"
+                        tickFormatter={(v: number) => formatMoney(v)}
+                        tick={{ fill: "#334155", fontSize: 14 }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="owner"
+                        width={135}
+                        tick={{ fill: "#0f172a", fontSize: 14 }}
+                      />
+                      <Tooltip
+                        content={({ active, payload }) => {
+                          if (!active || !payload?.length) return null;
+                          const row = payload[0].payload as InboxRow & {
+                            owner: string;
+                            bottleneck_value_at_risk: number;
+                            touched_value_at_risk: number;
+                          };
+                          return (
+                            <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm text-sm">
+                              <div className="font-semibold text-slate-900">{row.owner}</div>
+                              <div className="text-[#b91c1c] mt-1">
+                                Primary bottleneck: {formatFullRupees(row.bottleneck_value_at_risk)}
+                              </div>
+                              <div className="text-slate-600">
+                                All touched orders: {formatFullRupees(row.touched_value_at_risk)}
+                              </div>
+                            </div>
+                          );
+                        }}
+                      />
+                      <Bar
+                        dataKey="bottleneck_value_at_risk"
+                        name="Primary bottleneck at risk"
+                        fill="#1d4ed8"
+                        radius={[0, 4, 4, 0]}
+                        isAnimationActive={false}
+                      >
+                        <LabelList dataKey="displayLabel" content={renderBarEndLabel} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
               <p className="mt-3 text-sm text-slate-600">{summary.by_owner_note}</p>
             </Card>
           </div>
@@ -522,7 +592,7 @@ export function InboxPage() {
                     aria-label="I am owner"
                     value={ownerParam}
                     onChange={(e) => setUrlParam({ owner: e.target.value })}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-base text-slate-900"
                   >
                     <option value="">All owners</option>
                     {facets.owner.map((ow) => (
@@ -653,7 +723,7 @@ export function InboxPage() {
               {tree.map((cust) => {
                 const cOpen = isNodeOpen(cust.key);
                 return (
-                  <Card key={cust.key} className="p-4">
+                  <Card key={cust.key} className="p-4 max-md:p-3">
                     <button
                       type="button"
                       onClick={() => toggleNode(cust.key)}
@@ -674,7 +744,7 @@ export function InboxPage() {
                     </button>
 
                     {cOpen && (
-                      <div className="mt-3 space-y-3 pl-5 border-l-2 border-slate-200">
+                      <div className="mt-3 space-y-3 pl-2 md:pl-5 border-l-2 border-slate-200">
                         {cust.orders.map((ord) => {
                           const oOpen = isNodeOpen(ord.key);
                           return (
@@ -697,7 +767,7 @@ export function InboxPage() {
                               </div>
 
                               {oOpen && (
-                                <div className="pl-5 space-y-2 border-l border-slate-200">
+                                <div className="pl-2 md:pl-5 space-y-2 border-l border-slate-200">
                                   {ord.products.map((prod) => {
                                     const pOpen = isNodeOpen(prod.key);
                                     return (

@@ -109,7 +109,11 @@ export function DayPage() {
                     <span className="text-slate-700 tabular-nums">
                       Likely <strong className="text-slate-900">{formatShare(ord.readiness)}</strong>
                     </span>
-                    <span className="text-[#b91c1c] font-semibold tabular-nums">
+                    <span
+                      className={`font-semibold tabular-nums ${
+                        ord.value_at_risk > 0 ? "text-[#b91c1c]" : "text-slate-600"
+                      }`}
+                    >
                       At risk <MoneyText value={ord.value_at_risk} />
                     </span>
                   </div>
@@ -117,14 +121,14 @@ export function DayPage() {
 
                 {isOpen && (
                   <div tabIndex={0} className="mt-3 ml-8 overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full table-fixed text-left border-collapse">
                       <thead>
                         <tr className="border-b border-slate-200 text-sm text-slate-600">
-                          <th className="py-2 pr-4 font-semibold">Product</th>
-                          <th className="py-2 pr-4 font-semibold text-right">Planned</th>
-                          <th className="py-2 pr-4 font-semibold text-right">Built</th>
-                          <th className="py-2 pr-4 font-semibold text-right">At risk</th>
-                          <th className="py-2 font-semibold">Day status</th>
+                          <th className="w-[44%] py-2 pr-4 font-semibold">Product</th>
+                          <th className="w-[12%] py-2 pr-4 font-semibold text-right">Planned</th>
+                          <th className="w-[12%] py-2 pr-4 font-semibold text-right">Built</th>
+                          <th className="w-[14%] py-2 pr-4 font-semibold text-right">At risk</th>
+                          <th className="w-[18%] py-2 font-semibold">Day status</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -139,13 +143,17 @@ export function DayPage() {
                               </Link>
                               <span className="ml-2 text-sm text-slate-500">{line.fg_code}</span>
                             </td>
-                            <td className="py-2.5 pr-4 text-right tabular-nums">
+                            <td className="py-2.5 pr-4 text-right tabular-nums whitespace-nowrap">
                               {formatPieces(line.planned)}
                             </td>
-                            <td className="py-2.5 pr-4 text-right tabular-nums">
+                            <td className="py-2.5 pr-4 text-right tabular-nums whitespace-nowrap">
                               {formatPieces(line.built)}
                             </td>
-                            <td className="py-2.5 pr-4 text-right font-medium text-[#b91c1c]">
+                            <td
+                              className={`py-2.5 pr-4 text-right font-medium whitespace-nowrap ${
+                                line.value_at_risk > 0 ? "text-[#b91c1c]" : "text-slate-600"
+                              }`}
+                            >
                               <MoneyText value={line.value_at_risk} />
                             </td>
                             <td className="py-2.5">

@@ -232,6 +232,42 @@ export interface CutoffGapSummary {
   typical: string;
 }
 
+export interface DayFlagsSummary {
+  label: string;
+  tone: "green" | "amber" | "red";
+  tooltip: string;
+}
+
+export function summarizeDayFlags(flags: string[]): DayFlagsSummary {
+  const total = flags.length;
+  if (total === 0) {
+    return { label: "On track", tone: "green", tooltip: "No scheduled lines" };
+  }
+  const behind = flags.filter((f) => f === "Behind plan").length;
+  const unlikely = flags.filter((f) => f === "Unlikely on the day").length;
+  const atRisk = flags.filter((f) => f === "At risk").length;
+  const unit = total === 1 ? "line" : "lines";
+
+  const counts = new Map<string, number>();
+  for (const f of flags) {
+    counts.set(f, (counts.get(f) ?? 0) + 1);
+  }
+  const tooltip = Array.from(counts.entries())
+    .map(([flag, count]) => `${count} ${flag}`)
+    .join(" · ");
+
+  if (behind > 0) {
+    return { label: `${behind} of ${total} ${unit} behind plan`, tone: "amber", tooltip };
+  }
+  if (unlikely > 0) {
+    return { label: `${unlikely} of ${total} ${unit} unlikely`, tone: "red", tooltip };
+  }
+  if (atRisk > 0) {
+    return { label: `${atRisk} of ${total} ${unit} at risk`, tone: "amber", tooltip };
+  }
+  return { label: "On track", tone: "green", tooltip };
+}
+
 export function summarizeCutoffGaps(rows: { gap_pts: number }[]): CutoffGapSummary | null {
   const absGaps = rows
     .map((r) => Math.abs(r.gap_pts))

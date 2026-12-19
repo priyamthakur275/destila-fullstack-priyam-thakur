@@ -10,8 +10,13 @@ import {
   MoneyText,
   StatusChip,
 } from "../components/Status";
-import { dayFlagTone } from "../tones";
-import { formatDateWithYear, formatMonthFull, formatPieces, formatShare } from "../format";
+import {
+  formatDateWithYear,
+  formatMonthFull,
+  formatPieces,
+  formatShare,
+  summarizeDayFlags,
+} from "../format";
 
 export function OrderDetailPage() {
   const { so = "" } = useParams();
@@ -105,42 +110,45 @@ export function OrderDetailPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.products.map((p) => (
-                  <tr key={p.fg_code} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="py-3 pr-4">
-                      <Link
-                        to={buildHref(`/orders/${header.so_id}/products/${p.fg_code}`)}
-                        className="text-blue-700 hover:underline font-semibold"
-                      >
-                        {p.fg_name}
-                      </Link>
-                      <span className="ml-2 text-sm text-slate-500">{p.fg_code}</span>
-                      {p.price_missing && (
-                        <span className="ml-2">
-                          <StatusChip tone="amber" label="Estimated price" />
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4 text-right tabular-nums">{formatPieces(p.planned_qty)}</td>
-                    <td className="py-3 pr-4 text-right tabular-nums">{formatPieces(p.built_qty)}</td>
-                    <td className="py-3 pr-4 text-right text-[#15803d] font-medium">
-                      <MoneyText value={p.expected_value} />
-                    </td>
-                    <td className="py-3 pr-4 text-right font-semibold tabular-nums">
-                      {formatShare(p.readiness)}
-                    </td>
-                    <td className="py-3 pr-4 text-right font-semibold text-[#b91c1c]">
-                      <MoneyText value={p.value_at_risk} />
-                    </td>
-                    <td className="py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        {p.day_flags.map((flag, idx) => (
-                          <StatusChip key={`${p.fg_code}-${idx}`} tone={dayFlagTone(flag)} label={flag} />
-                        ))}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {data.products.map((p) => {
+                  const summary = summarizeDayFlags(p.day_flags);
+                  return (
+                    <tr key={p.fg_code} className="border-b border-slate-100 hover:bg-slate-50">
+                      <td className="py-3 pr-4">
+                        <Link
+                          to={buildHref(`/orders/${header.so_id}/products/${p.fg_code}`)}
+                          className="text-blue-700 hover:underline font-semibold"
+                        >
+                          {p.fg_name}
+                        </Link>
+                        <span className="ml-2 text-sm text-slate-500">{p.fg_code}</span>
+                        {p.price_missing && (
+                          <span className="ml-2">
+                            <StatusChip tone="amber" label="Estimated price" />
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-right tabular-nums whitespace-nowrap">
+                        {formatPieces(p.planned_qty)}
+                      </td>
+                      <td className="py-3 pr-4 text-right tabular-nums whitespace-nowrap">
+                        {formatPieces(p.built_qty)}
+                      </td>
+                      <td className="py-3 pr-4 text-right text-[#15803d] font-medium whitespace-nowrap">
+                        <MoneyText value={p.expected_value} />
+                      </td>
+                      <td className="py-3 pr-4 text-right font-semibold tabular-nums whitespace-nowrap">
+                        {formatShare(p.readiness)}
+                      </td>
+                      <td className="py-3 pr-4 text-right font-semibold text-[#b91c1c] whitespace-nowrap">
+                        <MoneyText value={p.value_at_risk} />
+                      </td>
+                      <td className="py-3">
+                        <StatusChip tone={summary.tone} label={summary.label} title={summary.tooltip} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

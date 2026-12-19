@@ -655,4 +655,200 @@ describe("no internal label leak on any route", () => {
     expect(screen.queryByText(/back-tests this score was within/)).toBeNull();
     expect(screen.queryByText("Could not load data")).toBeNull();
   });
+
+  it("Month top actions render real links (A1) and Skip link targets #main-content (A2)", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skipLink.getAttribute("href")).toBe("#main-content");
+    expect(document.querySelector("main")?.id).toBe("main-content");
+
+    await waitFor(() => {
+      expect(screen.getByText("43%")).toBeTruthy();
+    });
+    const actionLink = screen.getByRole("link", {
+      name: "Approve PO-4785 (BLDC motor 1350 m3/h) — needed now",
+    });
+    expect(actionLink.getAttribute("href")).toBe("/chase?month=2026-12&as_of=2026-12-15&highlight=PO-4785");
+  });
+
+  it("Order page renders one day-status summary chip and nowrap cells (C1)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.startsWith("/api/orders/SO-168")) {
+          const base = mockPayload("/api/orders/SO-147") as Record<string, unknown>;
+          return new Response(
+            JSON.stringify({
+              ...base,
+              products: [
+                {
+                  so_id: "SO-168",
+                  fg_code: "CH-90-BB",
+                  fg_name: "Chimney 90cm BLDC Black",
+                  price_missing: false,
+                  day_flags: Array(8).fill("Unlikely on the day"),
+                  planned_qty: 1000,
+                  built_qty: 0,
+                  expected_qty: 140,
+                  planned_value: 12_800_000,
+                  built_value: 0,
+                  likely_to_build_value: 1_790_000,
+                  expected_value: 1_790_000,
+                  value_at_risk: 11_010_000,
+                  readiness: 0.14,
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify(mockPayload(url)), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/orders/SO-168?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("8 of 8 lines unlikely")).toBeTruthy();
+    });
+    expect(screen.queryAllByText("Unlikely on the day")).toHaveLength(0);
+    const chipSpan = screen.getByText("8 of 8 lines unlikely").closest("span[title]");
+    expect(chipSpan?.getAttribute("title")).toBe("8 Unlikely on the day");
+    expect(screen.getByText("1,000 pcs").className).toContain("whitespace-nowrap");
+    expect(screen.getByText("₹1.1 Cr").closest("td")?.className).toContain("whitespace-nowrap");
+  });
+
+  it("What-if disables Reset when 0 changes and drops long option status suffix (C2)", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/whatif?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const resetBtn = screen.getByRole("button", { name: "Reset" }) as HTMLButtonElement;
+    expect(resetBtn.disabled).toBe(true);
+
+    const opt = (await waitFor(() =>
+      screen.getByRole("option", { name: /PO-4785/ }),
+    )) as HTMLOptionElement;
+    expect(opt.value).toBe("PO-4785");
+    expect(opt.textContent).not.toContain("(Waiting for approval)");
+  });
+
+  it("Day page uses fixed table columns and neutral text when At risk is 0 (C3)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.startsWith("/api/days/")) {
+          const base = mockPayload(url) as { orders: Record<string, unknown>[] };
+          return new Response(
+            JSON.stringify({
+              ...base,
+              orders: [
+                {
+                  so_id: "SO-165",
+                  customer_id: "C02",
+                  customer_name: "Kitchenworks Distributors",
+                  due_date: "2026-12-19",
+                  planned_qty: 50,
+                  built_qty: 0,
+                  expected_qty: 50,
+                  planned_value: 500_000,
+                  built_value: 0,
+                  likely_to_build_value: 500_000,
+                  expected_value: 500_000,
+                  value_at_risk: 0,
+                  readiness: 1.0,
+                  lines: [
+                    {
+                      plan_line_id: "PL-Z",
+                      fg_code: "CH-90-BS",
+                      fg_name: "Chimney 90cm BLDC Silver",
+                      planned: 50,
+                      built: 0,
+                      expected: 50,
+                      planned_qty: 50,
+                      built_qty: 0,
+                      expected_qty: 50,
+                      price: 10_000,
+                      price_missing: false,
+                      planned_value: 500_000,
+                      expected_value: 500_000,
+                      value_at_risk: 0,
+                      readiness: 1.0,
+                      day_flag: "On track",
+                    },
+                  ],
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify(mockPayload(url)), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/day/2026-12-22?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("SO-165")).toBeTruthy();
+    });
+    const table = document.querySelector("table");
+    expect(table?.className).toContain("table-fixed");
+    const zeroRiskTd = table?.querySelector("tbody td span")?.closest("tr")?.children[3];
+    expect(zeroRiskTd?.textContent).toBe("₹0");
+    expect(zeroRiskTd?.className).not.toContain("text-[#b91c1c]");
+    expect(screen.getAllByText("₹0").every((el) => !el.closest(".text-\\[\\#b91c1c\\]"))).toBe(true);
+  });
+
+  it("Back-test More cut-off dates formats dates as short dates (C4)", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/backtest?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      const cells = Array.from(document.querySelectorAll("td")).map((td) => td.textContent);
+      expect(cells).toContain("Sun 1 Nov");
+      expect(cells).toContain("Tue 8 Dec");
+    });
+  });
 });

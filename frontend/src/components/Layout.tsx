@@ -96,6 +96,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ScopeContext.Provider value={{ asOf, month, meta: metaQuery.data, setScope, buildHref }}>
       <div className="min-h-screen bg-white text-slate-900">
+        <a
+          href="#main-content"
+          className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-3 focus-visible:left-3 focus-visible:z-50 focus-visible:rounded-lg focus-visible:bg-blue-700 focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-white focus-visible:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <header className="border-b border-slate-200 bg-white sticky top-0 z-30">
           <div className="max-w-[1600px] mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-4">
             <Link to={buildHref("/")} className="text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
@@ -132,7 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-label="As of date"
                   value={asOf}
                   onChange={(e) => setScope({ asOf: e.target.value })}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900"
                 >
                   {asOfOptions.map((dt) => (
                     <option key={dt} value={dt}>
@@ -177,7 +183,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main className="max-w-[1600px] mx-auto px-6 py-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="max-w-[1600px] mx-auto px-6 py-6 outline-none">{children}</main>
       </div>
     </ScopeContext.Provider>
   );

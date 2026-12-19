@@ -226,3 +226,50 @@ test("Inbox My list for Rohan Mehta shows rows", async ({ page }) => {
   await firstCustomer.click();
   await expect(page.locator("table tbody tr").first()).toBeVisible();
 });
+
+test("A1: Tab to Month first top action link and press Enter navigates to highlighted Chase list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/?month=2026-12&as_of=2026-12-15");
+  await expect(page.getByText("43%", { exact: true })).toBeVisible();
+
+  const backtestLink = page.getByRole("link", { name: "back-tests" });
+  await backtestLink.waitFor({ state: "visible" });
+  await backtestLink.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+
+  const activeText = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+  expect(activeText).toContain("Approve PO-4785");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/chase\?.*highlight=PO-4785/);
+});
+
+test("A2: Skip to main content link is first in Tab order and focus ring is visible", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/?month=2026-12&as_of=2026-12-15");
+  await expect(page.getByText("43%", { exact: true })).toBeVisible();
+
+  await page.keyboard.press("Tab");
+  const focused = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return {
+      text: el.textContent?.trim(),
+      href: el.getAttribute("href"),
+      outlineStyle: cs.outlineStyle,
+      outlineWidth: cs.outlineWidth,
+      visible: rect.width > 50 && rect.height > 20 && rect.top >= 0,
+    };
+  });
+  expect(focused?.text).toBe("Skip to main content");
+  expect(focused?.href).toBe("#main-content");
+  expect(focused?.visible).toBe(true);
+  expect(focused?.outlineStyle).toBe("solid");
+  expect(focused?.outlineWidth).toBe("2px");
+});

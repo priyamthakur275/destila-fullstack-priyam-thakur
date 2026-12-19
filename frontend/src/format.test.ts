@@ -10,6 +10,7 @@ import {
   formatShare,
   formatShortDate,
   summarizeCutoffGaps,
+  summarizeDayFlags,
 } from "./format";
 
 describe("money formatting", () => {
@@ -104,5 +105,30 @@ describe("backtest cutoff gap summary", () => {
       typical: "3.0",
     });
     expect(summarizeCutoffGaps([])).toBeNull();
+  });
+});
+
+describe("order day flags summary", () => {
+  it("matches the orders page wording, singular/plural, priority, and tooltip", () => {
+    expect(summarizeDayFlags(["Unlikely on the day", "Unlikely on the day", "Unlikely on the day"])).toEqual({
+      label: "3 of 3 lines unlikely",
+      tone: "red",
+      tooltip: "3 Unlikely on the day",
+    });
+    expect(summarizeDayFlags(["Behind plan", "Unlikely on the day"])).toEqual({
+      label: "1 of 2 lines behind plan",
+      tone: "amber",
+      tooltip: "1 Behind plan · 1 Unlikely on the day",
+    });
+    expect(summarizeDayFlags(["At risk"])).toEqual({
+      label: "1 of 1 line at risk",
+      tone: "amber",
+      tooltip: "1 At risk",
+    });
+    expect(summarizeDayFlags(["On track", "Built"])).toEqual({
+      label: "On track",
+      tone: "green",
+      tooltip: "1 On track · 1 Built",
+    });
   });
 });

@@ -16,7 +16,16 @@ import { api } from "../api";
 import { useScope } from "../scope";
 import { Breadcrumbs, CalculatingSkeleton, Card, ErrorBanner } from "../components/Status";
 import historyRows from "../content/backtest_history.json";
-import { formatPieces, formatShare } from "../format";
+import { formatPieces, formatShare, formatShortDate } from "../format";
+
+const SHORT_BUCKET_LABELS: Record<string, string> = {
+  "0-20%": "0-20",
+  "20-40%": "20-40",
+  "40-60%": "40-60",
+  "60-80%": "60-80",
+  "80-95%": "80-95",
+  "95-100%": "95+",
+};
 
 function useIsNarrowScreen(): boolean {
   const [narrow, setNarrow] = useState(() =>
@@ -104,33 +113,44 @@ export function BacktestPage() {
         >
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={calData} margin={{ top: 24, right: 12, left: 0, bottom: 0 }}>
+              <BarChart data={calData} margin={{ top: 28, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis
                   dataKey="bucket"
                   tick={{ fill: "#334155", fontSize: isNarrow ? 12 : 14 }}
-                  interval={isNarrow ? 1 : undefined}
+                  interval={isNarrow ? 0 : undefined}
+                  tickFormatter={isNarrow ? (v: string) => SHORT_BUCKET_LABELS[v] ?? v : undefined}
                 />
-                <YAxis unit="%" domain={[0, 110]} tick={{ fill: "#334155", fontSize: 14 }} />
+                <YAxis
+                  unit="%"
+                  width={isNarrow ? 42 : 60}
+                  domain={[0, 100]}
+                  ticks={[0, 25, 50, 75, 100]}
+                  tick={{ fill: "#334155", fontSize: isNarrow ? 12 : 14 }}
+                />
                 <Tooltip formatter={(val) => `${val}%`} />
                 <Legend wrapperStyle={{ fontSize: "14px" }} />
                 <Bar dataKey="predicted" name="We said" fill="#1d4ed8" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                  <LabelList
-                    dataKey="predicted"
-                    position="top"
-                    formatter={(v: unknown) => `${v}%`}
-                    fill="#1e3a8a"
-                    fontSize={isNarrow ? 11 : 14}
-                  />
+                  {!isNarrow && (
+                    <LabelList
+                      dataKey="predicted"
+                      position="top"
+                      formatter={(v: unknown) => `${v}%`}
+                      fill="#1e3a8a"
+                      fontSize={14}
+                    />
+                  )}
                 </Bar>
                 <Bar dataKey="actual" name="Actually built" fill="#15803d" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                  <LabelList
-                    dataKey="actual"
-                    position="top"
-                    formatter={(v: unknown) => `${v}%`}
-                    fill="#14532d"
-                    fontSize={isNarrow ? 11 : 14}
-                  />
+                  {!isNarrow && (
+                    <LabelList
+                      dataKey="actual"
+                      position="top"
+                      formatter={(v: unknown) => `${v}%`}
+                      fill="#14532d"
+                      fontSize={14}
+                    />
+                  )}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -286,7 +306,7 @@ export function BacktestPage() {
                     return (
                       <tr key={`${row.cutoff}-${row.window}`} className="border-b border-slate-100">
                         <td className="py-2.5 pr-4 font-medium text-slate-900 whitespace-nowrap">
-                          {row.cutoff}
+                          {formatShortDate(row.cutoff)}
                         </td>
                         <td className="py-2.5 pr-4 text-slate-700 whitespace-nowrap">{row.window}</td>
                         <td className="py-2.5 pr-4 text-right tabular-nums">

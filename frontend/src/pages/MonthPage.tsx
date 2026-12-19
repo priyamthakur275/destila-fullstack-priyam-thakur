@@ -45,7 +45,7 @@ function MonthBacktestNote({ backtestHref }: { backtestHref: string }) {
   const summary = cutoffsQuery.data ? summarizeCutoffGaps(cutoffsQuery.data.rows) : null;
 
   return (
-    <div className="mt-1 min-h-[38px] flex items-start text-sm leading-[19px] text-slate-600">
+    <div className="mt-1 min-h-[76px] sm:min-h-[38px] flex items-start text-sm leading-[19px] text-slate-600">
       {cutoffsQuery.isPending ? (
         <div className="w-full space-y-1.5 py-0.5" aria-hidden="true">
           <div className="h-3.5 w-11/12 rounded bg-slate-100 animate-pulse" />
@@ -334,8 +334,14 @@ export function MonthPage() {
                   onClick={() => navigate(buildHref("/chase", { highlight: row.event }))}
                   className="border-b border-slate-100 hover:bg-blue-50/50 cursor-pointer"
                 >
-                  <td className="py-2.5 pr-4 font-medium text-blue-700 hover:underline">
-                    {row.action}
+                  <td className="py-2.5 pr-4 font-medium text-blue-700">
+                    <Link
+                      to={buildHref("/chase", { highlight: row.event })}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-blue-700 hover:underline"
+                    >
+                      {row.action}
+                    </Link>
                   </td>
                   <td className="py-2.5 pr-4 text-slate-800 whitespace-nowrap">
                     {row.owner.name}

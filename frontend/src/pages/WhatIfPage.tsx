@@ -18,7 +18,6 @@ import {
   formatShare,
   formatShortDate,
   formatSignedMoney,
-  formatSupplyType,
   tomorrowIso,
 } from "../format";
 
@@ -150,7 +149,8 @@ export function WhatIfPage() {
         <button
           type="button"
           onClick={resetAll}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-base font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
+          disabled={!hasOverrides}
+          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-base font-medium text-slate-800 hover:bg-slate-50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
         >
           Reset
         </button>
@@ -174,24 +174,24 @@ export function WhatIfPage() {
               value={supplySearch}
               onChange={(e) => setSupplySearch(e.target.value)}
               placeholder="e.g. PO-4785, Pearl River, motor…"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-base focus:outline-none focus:ring-2 focus:ring-blue-700"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-base"
             />
           </label>
 
-          <label className="lg:col-span-5 block">
+          <label className="lg:col-span-5 block min-w-0">
             <span className="block text-sm font-medium text-slate-700 mb-1">Supply</span>
             <select
               aria-label="Supply selection"
               value={effectiveSupply}
               onChange={(e) => setSelectedSupply(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+              className="w-full max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900"
             >
               {filteredSupplies.slice(0, 100).map((opt) => {
                 const partNames = opt.parts.map((p) => p.name).join(", ");
                 const gainTxt = opt.value_gain > 0 ? ` · ${formatSignedMoney(opt.value_gain)}` : "";
                 return (
                   <option key={opt.id} value={opt.id}>
-                    {opt.id} — {opt.vendor_name} — {partNames} ({formatSupplyType(opt.kind, opt.po_approved)})
+                    {opt.id} — {opt.vendor_name} — {partNames}
                     {gainTxt}
                   </option>
                 );
@@ -206,7 +206,7 @@ export function WhatIfPage() {
               aria-label="Arrival date"
               value={arrivalDate}
               onChange={(e) => setCustomDate(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900"
             />
           </label>
 

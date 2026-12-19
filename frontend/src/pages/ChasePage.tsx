@@ -95,12 +95,12 @@ export function ChasePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full sm:w-auto flex-wrap items-center gap-3">
           <select
             aria-label="Filter by owner"
             value={ownerFilter}
             onChange={(e) => setOwnerFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+            className="w-full sm:w-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900"
           >
             <option value="">All owners</option>
             {ownerOptions.map((name) => (
@@ -114,7 +114,7 @@ export function ChasePage() {
             aria-label="Filter by type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+            className="w-full sm:w-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900"
           >
             <option value="">All types</option>
             {TYPE_OPTIONS.map((t) => (
@@ -130,7 +130,7 @@ export function ChasePage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search PO, part, order, supplier…"
-            className="w-72 rounded-lg border border-slate-300 px-3.5 py-2 text-base focus:outline-none focus:ring-2 focus:ring-blue-700"
+            className="w-full sm:w-72 rounded-lg border border-slate-300 px-3.5 py-2 text-base"
           />
 
           <button
