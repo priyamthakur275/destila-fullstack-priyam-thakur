@@ -93,6 +93,7 @@ def _check_bounds_recursive(
             failures.append(f"unexpected null readiness at {path}")
 
 
+@pytest.mark.slow
 def test_i1_bounds(client, d):
     failures: list[str] = []
     cases = [0]
@@ -181,6 +182,7 @@ def test_i1_bounds(client, d):
     _record("I1 Bounds", cases[0], failures)
 
 
+@pytest.mark.slow
 def test_i2_rollups_add_up(client):
     failures: list[str] = []
     cases = 0
@@ -256,6 +258,7 @@ def test_i2_rollups_add_up(client):
     _record("I2 Rollups add up", cases, failures)
 
 
+@pytest.mark.slow
 def test_i3_chase_equals_whatif(client):
     failures: list[str] = []
     cases = 0
@@ -295,6 +298,7 @@ def test_i3_chase_equals_whatif(client):
     _record("I3 Chase equals what-if", cases, failures)
 
 
+@pytest.mark.slow
 def test_i4_whatif_never_hurts(client):
     failures: list[str] = []
     cases = 0
@@ -448,6 +452,7 @@ def _perturb_tables(d: dict[str, pd.DataFrame], as_of: str, month: str) -> dict[
     return out
 
 
+@pytest.mark.slow
 def test_i7_no_lookahead_perturbation(d):
     specs = [
         ("2026-11-01", "2026-11", None, False),
@@ -551,6 +556,7 @@ def test_i8_inbox_counted_once(client):
     _record("I8 Inbox counted once", cases, failures)
 
 
+@pytest.mark.slow
 def test_i9_api_sweep_latencies(client, d):
     start_dt = d["inventory_snapshots"]["snapshot_date"].min().date()
     end_dt = date(2026, 12, 15)

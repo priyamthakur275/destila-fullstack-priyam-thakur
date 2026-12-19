@@ -15,10 +15,13 @@ Then open http://localhost:8080. Expected first screen: **December**, as of **Tu
 ## Run tests
 
 ```bash
-docker compose exec api pytest -q
+docker compose exec api pytest -q -m "not slow"   # fast suite: 49 passed in ~4m 29s
+docker compose exec api pytest -q               # full suite: 55 passed in ~30m 31s
 cd frontend && npx vitest run
 cd frontend && npx playwright test
 ```
+
+The six tests marked `slow` are exhaustive invariant sweeps that recompute the scoring engine many times across dates, chase actions, what-if options, and cut-offs.
 
 ## Folder map
 

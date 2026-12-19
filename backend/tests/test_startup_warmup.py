@@ -18,6 +18,10 @@ def test_warmup_nonblocking_and_byte_identical(d, monkeypatch, caplog):
         cold_month = c_cold.get("/api/month?as_of=2026-12-15&month=2026-12").content
         cold_months = c_cold.get("/api/months?as_of=2026-12-15").content
         cold_cutoffs = c_cold.get("/api/backtest/cutoffs").content
+        cold_bt_nov = c_cold.get("/api/backtest?as_of=2026-11-01&month=2026-11").content
+        cold_bt_dec = c_cold.get(
+            "/api/backtest?as_of=2026-12-01&month=2026-12&plan_until=2026-12-14&horizon_end=2026-12-14"
+        ).content
     monkeypatch.undo()
     app_main._clear_all_caches()
 
@@ -46,6 +50,13 @@ def test_warmup_nonblocking_and_byte_identical(d, monkeypatch, caplog):
         assert c_warm.get("/api/month?as_of=2026-12-15&month=2026-12").content == cold_month
         assert c_warm.get("/api/months?as_of=2026-12-15").content == cold_months
         assert c_warm.get("/api/backtest/cutoffs").content == cold_cutoffs
+        assert c_warm.get("/api/backtest?as_of=2026-11-01&month=2026-11").content == cold_bt_nov
+        assert (
+            c_warm.get(
+                "/api/backtest?as_of=2026-12-01&month=2026-12&plan_until=2026-12-14&horizon_end=2026-12-14"
+            ).content
+            == cold_bt_dec
+        )
 
     def boom():
         raise RuntimeError("simulated warm-up error")

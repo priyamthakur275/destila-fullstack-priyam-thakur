@@ -1,8 +1,28 @@
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "./App";
+
+vi.mock("recharts", async () => {
+  const actual = await vi.importActual<typeof import("recharts")>("recharts");
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children?: ReactNode }) => (
+      <div style={{ width: 800, height: 300 }}>
+        {isValidElement(children)
+          ? cloneElement(children as ReactElement<{ width?: number; height?: number }>, {
+              width: 800,
+              height: 300,
+            })
+          : children}
+      </div>
+    ),
+  };
+});
+
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true };
 
 const FORBIDDEN_PATTERN = /\b(event|segment|hazard|horizon|expected_qty|late cover)\b/i;
 
@@ -411,6 +431,22 @@ function mockPayload(url: string): unknown {
           rule: "Count value at risk once per product and build date",
           where_shown: "Value Chain Inbox summary",
         },
+        {
+          id: "D14",
+          title: "PO line received column reflects future state at historical cutoffs",
+          count: 0,
+          examples: [],
+          rule: "Recompute received quantity strictly from receipts before cutoff date",
+          where_shown: "PO detail and historical back-test",
+        },
+        {
+          id: "D15",
+          title: "Mixed billing currencies across 1,558 purchase order headers",
+          count: { INR: 1160, USD: 202, CNY: 196 },
+          examples: ["PO-4002"],
+          rule: "Display currency for supplier context only; unit prices are already in INR",
+          where_shown: "PO detail header",
+        },
       ],
     };
   }
@@ -529,7 +565,7 @@ describe("no internal label leak on any route", () => {
     });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={[path]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -549,7 +585,7 @@ describe("no internal label leak on any route", () => {
     });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -573,7 +609,7 @@ describe("no internal label leak on any route", () => {
     });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/backtest?month=2026-12&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/backtest?month=2026-12&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -597,7 +633,7 @@ describe("no internal label leak on any route", () => {
     });
     render(
       <QueryClientProvider client={qcOk}>
-        <MemoryRouter initialEntries={["/?month=2027-01&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/?month=2027-01&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -640,7 +676,7 @@ describe("no internal label leak on any route", () => {
     });
     render(
       <QueryClientProvider client={qcFail}>
-        <MemoryRouter initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -660,7 +696,7 @@ describe("no internal label leak on any route", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/?month=2026-12&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -721,7 +757,7 @@ describe("no internal label leak on any route", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/orders/SO-168?month=2026-12&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/orders/SO-168?month=2026-12&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -741,7 +777,7 @@ describe("no internal label leak on any route", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/whatif?month=2026-12&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/whatif?month=2026-12&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -818,7 +854,7 @@ describe("no internal label leak on any route", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/day/2026-12-22?month=2026-12&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/day/2026-12-22?month=2026-12&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -839,7 +875,7 @@ describe("no internal label leak on any route", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/backtest?month=2026-12&as_of=2026-12-15"]}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/backtest?month=2026-12&as_of=2026-12-15"]}>
           <AppRoutes />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -850,5 +886,25 @@ describe("no internal label leak on any route", () => {
       expect(cells).toContain("Sun 1 Nov");
       expect(cells).toContain("Tue 8 Dec");
     });
+  });
+
+  it("Data issues renders D14 cutoff caption and non-splitting D15 currency tokens", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={["/data?month=2026-12&as_of=2026-12-15"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("0 lines differ at this cutoff date")).toBeTruthy();
+    });
+    const inr = screen.getByText("INR 1160");
+    expect(inr.className).toContain("whitespace-nowrap");
+    expect(inr.parentElement?.className).toContain("lg:whitespace-nowrap");
+    expect(screen.getByText("USD 202").className).toContain("whitespace-nowrap");
+    expect(screen.getByText("CNY 196").className).toContain("whitespace-nowrap");
   });
 });

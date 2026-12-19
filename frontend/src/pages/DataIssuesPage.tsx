@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { useScope } from "../scope";
@@ -7,9 +8,15 @@ import type { DataIssueItem } from "../types";
 
 const MONEY_IMPACT_ORDER = ["D1", "D4", "D3", "D6", "D7"];
 
-function formatIssueMetric(issue: DataIssueItem): { big: string; detail?: string } {
+function formatIssueMetric(issue: DataIssueItem): { big: string; detail?: string; parts?: string[] } {
   const c = issue.count;
   if (typeof c === "number") {
+    if (issue.id === "D14") {
+      return {
+        big: String(c),
+        detail: `${c} ${c === 1 ? "line differs" : "lines differ"} at this cutoff date`,
+      };
+    }
     return { big: String(c) };
   }
   if (issue.id === "D1") {
@@ -43,10 +50,10 @@ function formatIssueMetric(issue: DataIssueItem): { big: string; detail?: string
     };
   }
   if (issue.id === "D15") {
+    const parts = Object.entries(c).map(([k, v]) => `${k} ${v}`);
     return {
-      big: Object.entries(c)
-        .map(([k, v]) => `${k} ${v}`)
-        .join(" · "),
+      big: parts.join(" · "),
+      parts,
       detail: "Purchase order headers by billing currency (1,558 total)",
     };
   }
@@ -106,8 +113,21 @@ export function DataIssuesPage() {
                 <span>{issue.id}</span>
                 {changesMoney && <span className="text-blue-700">Affects rupee totals</span>}
               </div>
-              <div className="mt-2 text-[32px] leading-tight font-bold text-slate-900 tabular-nums">
-                {metric.big}
+              <div
+                className={
+                  issue.id === "D15"
+                    ? "mt-2 text-[26px] md:text-[28px] lg:text-[24px] xl:text-[26px] lg:whitespace-nowrap leading-tight font-bold text-slate-900 tabular-nums"
+                    : "mt-2 text-[32px] leading-tight font-bold text-slate-900 tabular-nums"
+                }
+              >
+                {metric.parts
+                  ? metric.parts.map((part, idx) => (
+                      <Fragment key={part}>
+                        {idx > 0 ? " · " : ""}
+                        <span className="whitespace-nowrap">{part}</span>
+                      </Fragment>
+                    ))
+                  : metric.big}
               </div>
               {metric.detail && <p className="text-sm text-slate-600 mt-0.5">{metric.detail}</p>}
               <h2 className="mt-3 text-lg font-semibold text-slate-900">{issue.title}</h2>

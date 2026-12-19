@@ -1,5 +1,6 @@
 from collections import defaultdict
 from contextlib import asynccontextmanager
+import copy
 from datetime import date
 from functools import lru_cache
 import logging
@@ -33,6 +34,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 LOGGER = logging.getLogger("uvicorn.error")
 _CUTOFFS_LOCK = threading.Lock()
+_BACKTEST_LOCK = threading.Lock()
 
 _DATA: dict[str, pd.DataFrame] = {}
 
@@ -124,6 +126,7 @@ def _clear_all_caches() -> None:
     _get_chase_rows.cache_clear()
     _get_inbox.cache_clear()
     _get_data_issues.cache_clear()
+    _get_backtest_payload_cached.cache_clear()
     _get_backtest_cutoffs_cached.cache_clear()
     _cached_months_payload.cache_clear()
     _cached_month_payload.cache_clear()
@@ -183,6 +186,8 @@ def _warm_default_views(stop_event: threading.Event | None = None) -> None:
             lambda: _cached_month_payload("2026-12-15", "2026-12"),
             lambda: _cached_months_payload("2026-12-15", "2026-12"),
             lambda: _get_backtest_cutoffs(),
+            lambda: _get_backtest_payload("2026-11-01", "2026-11", None, None, None),
+            lambda: _get_backtest_payload("2026-12-01", "2026-12", "2026-12-14", "2026-12-14", None),
             lambda: _run_engine("2026-12-15", "2027-01"),
             lambda: _run_engine("2026-11-01", "2026-11"),
             lambda: _run_engine(
@@ -1209,32 +1214,24 @@ def post_whatif(req: WhatIfRequest):
     }
 
 
-@app.get("/api/backtest")
-def get_backtest(
-    as_of: str = Query(default="2026-11-01"),
-    month: str = Query(default="2026-11"),
-    plan_until: str | None = Query(default=None),
-    horizon_end: str | None = Query(default=None),
-    late_cover_rate: float | None = Query(default=None),
-):
-    as_of = _validate_date_str(as_of, "as_of")
-    month = _validate_month(month)
-
+@lru_cache(maxsize=64)
+def _get_backtest_payload_cached(
+    as_of: str,
+    month: str,
+    plan_until: str | None,
+    horizon_end: str | None,
+    late_cover_rate: float | None,
+) -> dict:
     params: dict[str, object] = {}
     if plan_until is not None:
-        params["plan_until"] = _validate_date_str(plan_until, "plan_until")
+        params["plan_until"] = plan_until
     if horizon_end is not None:
-        params["horizon_end"] = _validate_date_str(horizon_end, "horizon_end")
+        params["horizon_end"] = horizon_end
     if late_cover_rate is not None:
-        if late_cover_rate < 0.0 or late_cover_rate > 1.0:
-            raise HTTPException(status_code=400, detail="late_cover_rate must be between 0 and 1")
         params["late_cover_rate"] = float(late_cover_rate)
 
-    try:
-        _check_min_snapshot(as_of)
-        eng, _, g, s = backtest(_DATA, as_of, month, params=params or None)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _check_min_snapshot(as_of)
+    eng, _, g, s = backtest(_DATA, as_of, month, params=params or None)
 
     fit = cached_fit_late_cover(_DATA, as_of)
     context = _build_context(eng, as_of, month)
@@ -1285,6 +1282,50 @@ def get_backtest(
         "calibration": calibration,
         "pairs": pairs_out,
     }
+
+
+def _get_backtest_payload(
+    as_of: str,
+    month: str,
+    plan_until: str | None,
+    horizon_end: str | None,
+    late_cover_rate: float | None,
+) -> dict:
+    with _BACKTEST_LOCK:
+        return copy.deepcopy(
+            _get_backtest_payload_cached(as_of, month, plan_until, horizon_end, late_cover_rate)
+        )
+
+
+@app.get("/api/backtest")
+def get_backtest(
+    as_of: str = Query(default="2026-11-01"),
+    month: str = Query(default="2026-11"),
+    plan_until: str | None = Query(default=None),
+    horizon_end: str | None = Query(default=None),
+    late_cover_rate: float | None = Query(default=None),
+):
+    as_of = _validate_date_str(as_of, "as_of")
+    month = _validate_month(month)
+
+    clean_plan_until = _validate_date_str(plan_until, "plan_until") if plan_until is not None else None
+    clean_horizon_end = _validate_date_str(horizon_end, "horizon_end") if horizon_end is not None else None
+    clean_lcr: float | None = None
+    if late_cover_rate is not None:
+        if late_cover_rate < 0.0 or late_cover_rate > 1.0:
+            raise HTTPException(status_code=400, detail="late_cover_rate must be between 0 and 1")
+        clean_lcr = float(late_cover_rate)
+
+    try:
+        return _get_backtest_payload(
+            as_of,
+            month,
+            clean_plan_until,
+            clean_horizon_end,
+            clean_lcr,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @lru_cache(maxsize=2)
